@@ -1,0 +1,112 @@
+# qnx-port-doctor
+
+**Find what stops a Linux C/C++ project from building on QNX 8.0, check every finding against your installed QNX SDP, and generate the build scaffolding to start the port.**
+
+**Category:** Developer Tooling & Host Tools · **Runs on:** Windows, Linux, macOS host (Python ≥ 3.8, no dependencies) · **Targets:** QNX SDP 8.0, `x86_64` and `aarch64le`
+
+The QNX open-source ports effort has hundreds of projects to go. Every port starts the same way: grep for `epoll`, find the `<linux/*.h>` includes, discover that `-lrt` doesn't exist, learn that sockets need `-lsocket`, write a CMake toolchain from scratch. qnx-port-doctor turns that first half-day into one command. Its answers are checked against the real SDP headers, not a hard-coded list.
+
+## Demo
+
+`<YouTube link>`
+
+```
+$ qnx-port-doctor scan mosquitto --sdp $QNX_TARGET --generate
+
+qnx-port-doctor 0.1.0  ->  mosquitto
+  754 files, 121322 lines, build system: cmake
+
+  ERROR    linux-uapi-header    x2    Linux kernel UAPI header
+           first: lib/net_mosq.c:39  #include <linux/in.h>
+  WARNING  epoll-call           x11   epoll call
+           first: src/mux_epoll.c:51  if((db.epollfd = epoll_create(MAX_EVENTS)) == -1){
+  WARNING  link-rt              x1    links librt
+           first: apps/db_dump/Makefile:36  LIBS:=$(LIBS) -lrt
+  VERIFY   getrandom            x1    getrandom()
+  INFO     platform-switch      x34   platform switch
+  ...
+  errors 2  warnings 15  verify 7  info 40
+  portability score 81/100  ->  small: a few targeted patches
+  generated: qnx/qnx-x86_64.cmake, qnx/build-qnx.sh, qnx/build-qnx.bat, qnx/qnx_compat.h
+```
+
+## What it does
+
+1. **Scans** C/C++ sources and build files (CMake, Makefiles, autotools, meson) against 40+ rules: epoll, inotify/eventfd/timerfd/signalfd, `<linux/*>` UAPI headers, `prctl`, CPU affinity, `memfd_create`, `mremap`, Linux-only clock ids, raw `syscall()`, Linux `/proc` text files, glibc extensions, `-lrt`/`-ldl`/`-lpthread`, missing `-lsocket`, and CMake/autotools branches that assume UNIX means Linux.
+2. **Understands context**, so it doesn't drown you in noise:
+   - comments and string literals are ignored (except for path rules such as `"/proc/cpuinfo"`);
+   - hits inside `#if __linux__` are downgraded: the project already has another path;
+   - self-guarded code (`#ifdef CLOCK_BOOTTIME` around `CLOCK_BOOTTIME`) compiles out by itself;
+   - code inside optional features (`WITH_EPOLL`, `ZMQ_HAVE_TIPC`, `HAVE_GETRANDOM`) is reported as "turn this option off for QNX", not as a hard error;
+   - platform switches (`#if __linux__ … #elif __APPLE__ … #endif`) that never mention `__QNX__` are flagged, with whether QNX falls into `#else` or into nothing;
+   - vendored trees (`external/`, `third_party/`, `vendor/`, `deps/`) and other platforms' toolchain files are skipped by default.
+3. **Verifies against your SDP** (`--sdp $QNX_TARGET`). Header and symbol rules are re-graded against the actual QNX 8.0 headers on disk: present → *"available, verify semantics"*; absent → *"confirmed missing"*. The verdict tracks your SDP version, not the tool's guess.
+4. **Gives a QNX-native fix** for each rule: `ionotify()` + pulses instead of epoll, `timer_create()` + `SIGEV_PULSE` instead of timerfd, `ThreadCtl(_NTO_TCTL_RUNMASK)` for affinity, `shm_open(SHM_ANON)` for memfd, `/proc/self/exefile`, `devctl(DCMD_PROC_INFO)`, `procmgr_ability()`, `<gulliver.h>`.
+5. **Generates the port scaffolding** (`--generate`, written to `<project>/qnx/` so it can be committed with the port):
+   - CMake toolchain `qnx-<arch>.cmake` (qcc/q++, `CMAKE_SYSTEM_NAME QNX`, sysroot and find-root setup, `-lsocket` when needed), plus `build-qnx.sh` / `build-qnx.bat`;
+   - meson cross file, autotools `configure-qnx.sh`, or `qnx.mk`, depending on the build system detected;
+   - `qnx_compat.h`: only the shims the scan found necessary (clock ids, memfd, affinity via run masks, prctl name, endian). They are renamed and macro-mapped, so they can never clash with an SDP that already declares the symbol.
+6. **Reports** in the terminal, Markdown (`report.md`), JSON, and **SARIF 2.1.0**. Open `report.sarif` with the SARIF Viewer extension and every finding appears in VS Code's Problems panel next to the QNX Toolkit. Upload it in CI and the findings show up as GitHub code-scanning alerts (`examples/qnx-port-check.yml`). `--fail-on error` gates a pull request on QNX portability.
+7. **Optional AI explanations** (`--explain ollama` for a local model, or `--explain gemini` with `$GEMINI_API_KEY`). One request per rule, asking for a minimal `#if defined(__QNX__)` patch. The output is clearly marked *unverified* in the report. The tool is complete without it.
+
+## Validation on real projects
+
+Scans of three widely used IoT/messaging projects (all under 2 s each, no SDP):
+
+| Project | Files / lines | Errors | Warnings | Score | Notable findings |
+|---|---|---|---|---|---|
+| eclipse-mosquitto | 754 / 121k | 2 | 15 | 81 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
+| zeromq/libzmq | 493 / 92k | 0 | 26 | 79 | epoll poller behind `ZMQ_IOTHREAD_POLLER_USE_EPOLL`; TIPC/VSOCK `<linux/*>` behind feature flags; affinity |
+| eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 | `/proc/version` read in `Log.c`; `-ldl` |
+
+`<port project>`: a full port done with this tool is in a companion repository (see the codelab).
+
+## Install and use
+
+```bash
+pip install git+https://github.com/Madhavan20906/qnx-port-doctor     # or: pip install -e .
+qnx-port-doctor scan path/to/project                                 # quick look
+qnx-port-doctor scan path/to/project --sdp "$QNX_TARGET" --generate  # verified + scaffolding
+sh path/to/project/qnx/build-qnx.sh                                  # build for QNX (after qnxsdp-env)
+qnx-port-doctor rules                                                # list rules
+```
+
+On Windows, run `qnxsdp-env.bat` first so `QNX_TARGET` is set, then use the same commands. Use `qnx\build-qnx.bat` for the build.
+
+| Option | Meaning |
+|---|---|
+| `--sdp DIR` | QNX target dir containing `usr/include` (defaults to `$QNX_TARGET`) |
+| `--generate`, `--gen-dir` | write toolchain / build files / `qnx_compat.h` (default `<project>/qnx`) |
+| `--arch x86_64\|aarch64le` | target architecture (aarch64le for Raspberry Pi 4/5) |
+| `--fail-on error\|warning\|verify` | non-zero exit for CI |
+| `--exclude DIR …`, `--vendored` | skip extra dirs / include vendored dirs |
+| `--explain ollama\|gemini`, `--model` | optional AI explanations |
+
+## How it uses QNX (evidence for reviewers)
+
+| What | Where |
+|---|---|
+| Re-grades findings against the installed QNX SDP 8.0 headers (`$QNX_TARGET/usr/include`) | `qnx_port_doctor/sdp.py`: `SDP.header`, `SDP.symbol`, `resolve` |
+| Generates QNX toolchains: `qcc -Vgcc_ntox86_64`, `q++ …_cxx`, `CMAKE_SYSTEM_NAME QNX`, sysroot, `-lsocket` | `qnx_port_doctor/generate.py`: `generate` |
+| QNX compat shims: `ThreadCtl(_NTO_TCTL_RUNMASK)`, `shm_open(SHM_ANON)`, `pthread_setname_np`, `<gulliver.h>` | `generate.py`: `SHIMS` |
+| QNX-native remediation for every rule (`ionotify`, pulses, `timer_create`+`SIGEV_PULSE`, `/proc/self/exefile`, `devctl(DCMD_PROC_*)`, `procmgr_ability`) | `qnx_port_doctor/rules.py` |
+| Output is consumed by the QNX Toolkit for VS Code workflow (SARIF → Problems panel) | `qnx_port_doctor/report.py`: `to_sarif` |
+
+## Development
+
+```bash
+pip install -e . pytest && pytest -q
+```
+
+## Limitations
+
+- It is a heuristic scanner, not a compiler: macro-generated calls and code paths selected only by the build system can be missed. The final word is always a `qcc` build. The generated toolchain makes that one command away.
+- Shims in `qnx_compat.h` are starting points (e.g. affinity covers the calling thread and ≤ 32 CPUs) and are documented as such.
+
+## Project history
+
+Created during the QNX Global Hackathon submission period (Nov 2 – Dec 15, 2026).
+
+## License
+
+MIT

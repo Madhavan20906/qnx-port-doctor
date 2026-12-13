@@ -1,0 +1,78 @@
+import os
+import subprocess
+import sys
+
+from qnx_port_doctor.scanner import scan
+from qnx_port_doctor.sdp import SDP, resolve
+from qnx_port_doctor.generate import generate
+
+HERE = os.path.dirname(__file__)
+SAMPLE = os.path.join(HERE, "fixtures", "sample")
+
+
+def by_rule(res):
+    d = {}
+    for f in res.findings:
+        d.setdefault(f.rule.id, []).append(f)
+    return d
+
+
+def test_core_rules_fire():
+    d = by_rule(scan(SAMPLE))
+    for rid in ["epoll", "epoll-call", "prctl", "linux-uapi-header", "linux-clocks",
+                "affinity", "memfd", "proc-linux-files", "no-lsocket", "link-rt", "cmake-linux-check"]:
+        assert rid in d, rid
+
+
+def test_comments_and_strings_ignored():
+    d = by_rule(scan(SAMPLE))
+    assert [f.line for f in d["epoll-call"]] == [19]
+
+
+def test_linux_guard_and_platform_switch():
+    d = by_rule(scan(SAMPLE))
+    assert d["eventfd"][0].severity == "info" and d["eventfd"][0].guarded
+    assert "platform-switch" in d
+
+
+def test_feature_and_self_guard(tmp_path):
+    (tmp_path / "a.c").write_text(
+        "#ifdef WITH_EPOLL\n#include <sys/epoll.h>\n#endif\n"
+        "#ifdef CLOCK_BOOTTIME\nint c = CLOCK_BOOTTIME;\n#endif\n"
+        "#define SYS_TREE_QOS 2\n")
+    d = by_rule(scan(str(tmp_path)))
+    assert d["epoll"][0].severity == "warning"
+    assert d["linux-clocks"][0].severity == "info"
+    assert "nr-syscall" not in d
+
+
+def test_sdp_resolution(tmp_path):
+    inc = tmp_path / "sdp" / "usr" / "include" / "sys"
+    inc.mkdir(parents=True)
+    (inc / "eventfd.h").write_text("int eventfd(unsigned, int);\n")
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "x.c").write_text("#include <sys/eventfd.h>\n#include <sys/timerfd.h>\n")
+    res = scan(str(tmp_path / "p"))
+    resolve(res.findings, SDP(str(tmp_path / "sdp")))
+    sev = {f.rule.id: f.severity for f in res.findings}
+    assert sev == {"eventfd": "info", "timerfd": "error"}
+
+
+def test_generate_and_cli(tmp_path):
+    res = scan(SAMPLE)
+    made = generate(res, str(tmp_path), "aarch64le")
+    names = {os.path.basename(m) for m in made}
+    assert {"qnx_compat.h", "qnx-aarch64le.cmake", "build-qnx.sh"} <= names
+    text = open(os.path.join(tmp_path, "qnx_compat.h")).read()
+    assert "memfd_create" in text and "ThreadCtl" in text and "CLOCK_MONOTONIC_RAW" in text
+    r = subprocess.run([sys.executable, "-m", "qnx_port_doctor", "scan", SAMPLE, "--out", str(tmp_path),
+                        "--fail-on", "error", "--no-sdp"], capture_output=True, text=True)
+    assert r.returncode == 1 and os.path.exists(os.path.join(tmp_path, "report.sarif"))
+
+
+def test_windows_only_switch_not_flagged(tmp_path):
+    (tmp_path / "w.c").write_text("#ifdef _WIN32\nint a;\n#else\nint b;\n#endif\n"
+                                  "#ifndef __APPLE__\nint c;\n#endif\n"
+                                  "#ifdef __FreeBSD__\n#define USE_REUSEPORT\n#endif\n")
+    d = by_rule(scan(str(tmp_path)))
+    assert len(d["platform-switch"]) == 1 and d["platform-switch"][0].line == 9

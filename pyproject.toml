@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qnx-port-doctor"
+version = "0.1.0"
+description = "Find Linux-isms that block a C/C++ project from building on QNX 8.0, and generate the QNX build scaffolding."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+authors = [{name = "Madhavan P"}]
+
+[project.scripts]
+qnx-port-doctor = "qnx_port_doctor.cli:main"
+
+[tool.setuptools]
+packages = ["qnx_port_doctor"]

@@ -1,0 +1,18 @@
+# Example GitHub Actions workflow for a project that wants to stay QNX-portable.
+# Copy to .github/workflows/qnx-port-check.yml in your project.
+name: qnx-port-check
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install git+https://github.com/Madhavan20906/qnx-port-doctor
+      - run: qnx-port-doctor scan . --out qpd --fail-on error
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with: { sarif_file: qpd/report.sarif }
