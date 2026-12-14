@@ -83,3 +83,15 @@ def test_bare_pthread_link(tmp_path):
     (tmp_path / "a.c").write_text("int a;\n")
     d = by_rule(scan(str(tmp_path)))
     assert "link-dl-pthread" in d
+
+
+def test_html_report(tmp_path):
+    from qnx_port_doctor.html_report import to_html
+    html = to_html(scan(SAMPLE), "not used", [])
+    assert "<script>" in html and "epoll" in html and "</script" not in html.split("const D = ")[1].split(";\n")[0]
+
+
+def test_android_branch_is_guarded(tmp_path):
+    (tmp_path / "a.c").write_text("#ifdef __ANDROID__\n#include <linux/in.h>\n#endif\n")
+    f = scan(str(tmp_path)).findings[0]
+    assert f.rule.id == "linux-uapi-header" and f.severity == "info"

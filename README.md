@@ -16,8 +16,6 @@ $ qnx-port-doctor scan mosquitto --sdp $QNX_TARGET --generate
 qnx-port-doctor 0.1.0  ->  mosquitto
   754 files, 121322 lines, build system: cmake
 
-  ERROR    linux-uapi-header    x2    Linux kernel UAPI header
-           first: lib/net_mosq.c:39  #include <linux/in.h>
   WARNING  epoll-call           x11   epoll call
            first: src/mux_epoll.c:51  if((db.epollfd = epoll_create(MAX_EVENTS)) == -1){
   WARNING  link-rt              x1    links librt
@@ -25,8 +23,8 @@ qnx-port-doctor 0.1.0  ->  mosquitto
   VERIFY   getrandom            x1    getrandom()
   INFO     platform-switch      x34   platform switch
   ...
-  errors 2  warnings 19  verify 7  info 29
-  portability score 77/100  ->  small: a few targeted patches
+  errors 0  warnings 19  verify 7  info 31
+  portability score 83/100  ->  small: a few targeted patches
   generated: qnx/qnx-x86_64.cmake, qnx/build-qnx.sh, qnx/build-qnx.bat, qnx/qnx_compat.h
 ```
 
@@ -46,7 +44,7 @@ qnx-port-doctor 0.1.0  ->  mosquitto
    - CMake toolchain `qnx-<arch>.cmake` (qcc/q++, `CMAKE_SYSTEM_NAME QNX`, sysroot and find-root setup, `-lsocket` when needed), plus `build-qnx.sh` / `build-qnx.bat`;
    - meson cross file, autotools `configure-qnx.sh`, or `qnx.mk`, depending on the build system detected;
    - `qnx_compat.h`: only the shims the scan found necessary (clock ids, memfd, affinity via run masks, prctl name, endian). They are renamed and macro-mapped, so they can never clash with an SDP that already declares the symbol.
-6. **Reports** in the terminal, Markdown (`report.md`), JSON, and **SARIF 2.1.0**. Open `report.sarif` with the SARIF Viewer extension and every finding appears in VS Code's Problems panel next to the QNX Toolkit. Upload it in CI and the findings show up as GitHub code-scanning alerts (`examples/qnx-port-check.yml`). `--fail-on error` gates a pull request on QNX portability.
+6. **Reports**: an **interactive HTML report** (`report.html`, add `--open` to launch it) showing where the port work is per file, severity filters, search, and every hit in its source context next to the QNX fix. Also terminal output, Markdown (`report.md`), JSON, and **SARIF 2.1.0**. Open `report.sarif` with the SARIF Viewer extension and every finding appears in VS Code's Problems panel next to the QNX Toolkit. Upload it in CI and the findings show up as GitHub code-scanning alerts (`examples/qnx-port-check.yml`). `--fail-on error` gates a pull request on QNX portability.
 7. **Optional AI explanations** (`--explain ollama` for a local model, or `--explain gemini` with `$GEMINI_API_KEY`). One request per rule, asking for a minimal `#if defined(__QNX__)` patch. The output is clearly marked *unverified* in the report. The tool is complete without it.
 
 ## Validation on real projects
@@ -55,7 +53,7 @@ Scans of widely used IoT/messaging and positioning projects (all under 2 s each,
 
 | Project | Files / lines | Errors | Warnings | Score | Notable findings |
 |---|---|---|---|---|---|
-| eclipse-mosquitto | 754 / 121k | 2 | 19 | 77 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
+| eclipse-mosquitto | 754 / 121k | 0 | 19 | 83 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 | epoll poller behind `ZMQ_IOTHREAD_POLLER_USE_EPOLL`; TIPC/VSOCK `<linux/*>` behind feature flags; affinity |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 | `/proc/version` read in `Log.c`; `-ldl` |
 | rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 | bare `pthread` link, missing `-lsocket`, `__APPLE__`/else serial switch without QNX (see the codelab) |
@@ -67,7 +65,7 @@ Scans of widely used IoT/messaging and positioning projects (all under 2 s each,
 ```bash
 pip install git+https://github.com/Madhavan20906/qnx-port-doctor     # or: pip install -e .
 qnx-port-doctor scan path/to/project                                 # quick look
-qnx-port-doctor scan path/to/project --sdp "$QNX_TARGET" --generate  # verified + scaffolding
+qnx-port-doctor scan path/to/project --sdp "$QNX_TARGET" --generate --open  # verified + scaffolding + HTML report
 sh path/to/project/qnx/build-qnx.sh                                  # build for QNX (after qnxsdp-env)
 qnx-port-doctor rules                                                # list rules
 ```
@@ -82,6 +80,7 @@ On Windows, run `qnxsdp-env.bat` first so `QNX_TARGET` is set, then use the same
 | `--fail-on error\|warning\|verify` | non-zero exit for CI |
 | `--exclude DIR …`, `--vendored` | skip extra dirs / include vendored dirs |
 | `--explain ollama\|gemini`, `--model` | optional AI explanations |
+| `--open` | open the HTML report in your browser |
 
 ## How it uses QNX (evidence for reviewers)
 
@@ -92,6 +91,7 @@ On Windows, run `qnxsdp-env.bat` first so `QNX_TARGET` is set, then use the same
 | QNX compat shims: `ThreadCtl(_NTO_TCTL_RUNMASK)`, `shm_open(SHM_ANON)`, `pthread_setname_np`, `<gulliver.h>` | `generate.py`: `SHIMS` |
 | QNX-native remediation for every rule (`ionotify`, pulses, `timer_create`+`SIGEV_PULSE`, `/proc/self/exefile`, `devctl(DCMD_PROC_*)`, `procmgr_ability`) | `qnx_port_doctor/rules.py` |
 | Output is consumed by the QNX Toolkit for VS Code workflow (SARIF → Problems panel) | `qnx_port_doctor/report.py`: `to_sarif` |
+| Interactive HTML port survey | `qnx_port_doctor/html_report.py` |
 
 ## Development
 

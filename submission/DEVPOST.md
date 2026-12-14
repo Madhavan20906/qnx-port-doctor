@@ -21,6 +21,7 @@ QNX's open-source ports dashboard has hundreds of ported packages and many more 
 - **Verifies against your installed QNX SDP** (`--sdp $QNX_TARGET`): "verify" findings are re-graded against the real QNX 8.0 headers on disk, either *available, check semantics* or *confirmed missing*. Verdicts follow your SDP, not the tool's guess.
 - **Gives a QNX-native fix** for each rule: `ionotify()` + pulses, `timer_create()` + `SIGEV_PULSE`, `ThreadCtl(_NTO_TCTL_RUNMASK)`, `shm_open(SHM_ANON)`, `/proc/self/exefile`, `devctl(DCMD_PROC_INFO)`, `procmgr_ability()`, `<gulliver.h>`.
 - **Generates the port scaffolding:** a CMake toolchain (or meson cross file / autotools script / make include), build scripts for Windows and Linux, and a `qnx_compat.h` with only the shims the project needs (renamed + macro-mapped so they never clash with the SDP).
+- **An interactive HTML port survey** (`--open`): which files hold the port work, severity filters, search, and each hit in its source context next to the QNX fix.
 - **Reports** in the terminal, Markdown, JSON and **SARIF**: findings show up in VS Code's Problems panel next to the QNX Toolkit, or as GitHub code-scanning alerts in CI (`--fail-on error`).
 - Optional AI explanations (local Ollama or Gemini), clearly labelled unverified. The tool works fully without them.
 
@@ -30,7 +31,7 @@ Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer s
 ## Validation on real projects
 | Project | Files / lines | Errors | Warnings | Score |
 |---|---|---|---|---|
-| eclipse-mosquitto | 754 / 121k | 2 | 19 | 77 |
+| eclipse-mosquitto | 754 / 121k | 0 | 19 | 83 |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 |
 | rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 |

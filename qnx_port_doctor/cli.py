@@ -52,9 +52,16 @@ def cmd_scan(a) -> int:
         fh.write(to_json(res, sdp_note))
     with open(os.path.join(outdir, "report.sarif"), "w", encoding="utf-8") as fh:
         fh.write(to_sarif(res))
+    from .html_report import to_html
+    html_path = os.path.join(outdir, "report.html")
+    with open(html_path, "w", encoding="utf-8") as fh:
+        fh.write(to_html(res, sdp_note, generated, ai))
 
     terminal(res, sdp_note)
-    print(f"  reports: {outdir}/report.md | report.json | report.sarif")
+    print(f"  reports: {outdir}/report.html (open in a browser) | report.md | report.json | report.sarif")
+    if a.open:
+        import webbrowser
+        webbrowser.open("file://" + os.path.abspath(html_path).replace(os.sep, "/"))
     for p in generated:
         print(f"  generated: {p}")
 
@@ -87,6 +94,7 @@ def main(argv=None) -> int:
     s.add_argument("--gen-dir", help="where --generate writes (default <project>/qnx)")
     s.add_argument("--explain", choices=["ollama", "gemini"], help="optional AI explanations")
     s.add_argument("--model", help="model name for --explain")
+    s.add_argument("--open", action="store_true", help="open report.html in the browser when done")
     s.add_argument("--fail-on", choices=["error", "warning", "verify"], help="non-zero exit for CI")
     s.add_argument("--exclude", nargs="*", default=[], help="relative dirs to skip (e.g. third_party)")
     s.add_argument("--vendored", action="store_true",

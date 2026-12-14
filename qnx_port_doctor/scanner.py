@@ -29,7 +29,7 @@ FEATURE = re.compile(r"\b\w*(HAVE|WITH|USE|ENABLE|CONFIG|BUILD)_\w+")
 OS_TOKENS = re.compile(r"\b(__linux__|__linux|__gnu_linux__|__APPLE__|__MACH__|__FreeBSD__|"
                        r"__NetBSD__|__OpenBSD__|_WIN32|__CYGWIN__|__ANDROID__|__sun)\b")
 QNX_TOKENS = re.compile(r"\b(__QNX__|__QNXNTO__|__QNX)\b")
-LINUX_POS = re.compile(r"(?<![!\w])(defined\s*\(?\s*)?(__linux__|__linux|__gnu_linux__)\b")
+LINUX_POS = re.compile(r"(?<![!\w])(defined\s*\(?\s*)?(__linux__|__linux|__gnu_linux__|__ANDROID__)\b")
 
 
 @dataclass
@@ -43,6 +43,8 @@ class Finding:
     match: str
     notes: List[str] = field(default_factory=list)
     guarded: bool = False
+    context: List[str] = field(default_factory=list)   # source lines around the hit
+    ctx_start: int = 0                                  # line number of context[0]
 
 
 @dataclass
@@ -132,7 +134,7 @@ class _PP:
         for f in self.stack:
             b = f["branch"]
             if b != "#else" and not b.startswith("!") and LINUX_POS.search(b) \
-                    and not re.search(r"!\s*defined\s*\(?\s*__linux", b):
+                    and not re.search(r"!\s*defined\s*\(?\s*(__linux|__ANDROID__)", b):
                 return True
         return False
 
@@ -169,9 +171,11 @@ def scan_file(path: str, rel: str, findings: List[Finding]) -> (int, bool):
         has_else = frame["else"]
         msg = ("QNX falls through to the #else branch" if has_else
                else "QNX matches no branch: code inside is silently compiled out")
-        findings.append(Finding(_SWITCH, rel, frame["start"], 1, lines[frame["start"] - 1].strip()[:160],
+        st = frame["start"] - 1
+        findings.append(Finding(_SWITCH, rel, frame["start"], 1, lines[st].strip()[:160],
                                 "info", ",".join(oses),
-                                notes=[f"Chain names {', '.join(oses)} but not __QNX__; {msg}."]))
+                                notes=[f"Chain names {', '.join(oses)} but not __QNX__; {msg}."],
+                                context=[l[:200] for l in lines[st:st + 5]], ctx_start=st + 1))
 
     for idx, (cs, cn) in enumerate(zip(code_s, code_n)):
         lineno = idx + 1
@@ -187,6 +191,8 @@ def scan_file(path: str, rel: str, findings: List[Finding]) -> (int, bool):
                     conds = pp.positive_conds()
                 f = Finding(rule, rel, lineno, m.start() + 1, lines[idx].strip()[:160],
                             rule.severity, m.group(0).strip())
+                lo = max(0, idx - 2)
+                f.context, f.ctx_start = [l[:200] for l in lines[lo:idx + 3]], lo + 1
                 tok = re.search(r"[A-Za-z_]\w*", re.sub(r"^#\s*include\s*", "", f.match))
                 tok = tok.group(0) if tok else ""
                 if rule.severity in ("error", "warning", "verify"):
@@ -197,7 +203,7 @@ def scan_file(path: str, rel: str, findings: List[Finding]) -> (int, bool):
                                        "where unavailable. Check the fallback is acceptable on QNX.")
                     elif guarded:
                         f.guarded = True; f.severity = "info"
-                        f.notes.append("Inside an #if __linux__ branch: make sure the #else path "
+                        f.notes.append("Inside a Linux/Android-only #if branch: make sure the #else path "
                                        "builds and is correct on QNX.")
                     elif feat:
                         f.guarded = True
@@ -225,8 +231,10 @@ def scan_build_file(path: str, rel: str, findings: List[Finding]) -> (int, bool)
         for rule, rx in _BUILD:
             m = rx.search(stripped)
             if m:
+                lo = max(0, idx - 2)
                 findings.append(Finding(rule, rel, idx + 1, m.start() + 1, line.strip()[:160],
-                                        rule.severity, m.group(0).strip()))
+                                        rule.severity, m.group(0).strip(),
+                                        context=[l[:200] for l in lines[lo:idx + 3]], ctx_start=lo + 1))
     return len(lines), links_socket
 
 
