@@ -93,5 +93,5 @@ def test_html_report(tmp_path):
 
 def test_android_branch_is_guarded(tmp_path):
     (tmp_path / "a.c").write_text("#ifdef __ANDROID__\n#include <linux/in.h>\n#endif\n")
-    f = scan(str(tmp_path)).findings[0]
-    assert f.rule.id == "linux-uapi-header" and f.severity == "info"
+    f = by_rule(scan(str(tmp_path)))["linux-uapi-header"][0]
+    assert f.severity == "info" and f.guarded
