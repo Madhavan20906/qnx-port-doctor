@@ -167,7 +167,7 @@ RULES: List[Rule] = [
     R("link-rt", "build", r"(-lrt\b|(target_link_libraries|link_libraries|find_library)\s*\([^)#]*\brt\b|\"rt\"|'rt')", "warning",
       "links librt", "QNX has no librt; the functions are in libc. Remove for QNX "
       "(CMake: if(NOT CMAKE_SYSTEM_NAME STREQUAL \"QNX\") ... )."),
-    R("link-dl-pthread", "build", r"(-ldl\b|-lpthread\b)", "warning",
+    R("link-dl-pthread", "build", r"(-ldl\b|-lpthread\b|(target_link_libraries|link_libraries)\s*\([^)#]*\b(pthread|dl)\b)", "warning",
       "links libdl / libpthread", "On QNX these live in libc. Prefer Threads::Threads and "
       "${CMAKE_DL_LIBS} in CMake, which resolve correctly for QNX."),
     R("no-lsocket", "build", r"__NEEDS_SOCKET__", "warning", "socket code without -lsocket",

@@ -72,7 +72,8 @@ qnx-port-doctor scan RTKLIB --sdp %QNX_TARGET% --generate
 
 Read the output top to bottom:
 
-- **Errors and warnings** are things that will break. For RTKLIB it reports a hard-coded `pthread` link and that the project uses sockets without linking `libsocket`.
+- **Errors and warnings** are things that will break. For RTKLIB it reports two: `target_link_libraries(rtklib m pthread)` in `src/CMakeLists.txt` hard-codes a Linux library name, and the project uses BSD sockets without linking `libsocket`.
+- **Platform switches**: it flags `#ifdef __APPLE__ … #else` blocks in `src/stream.c` that never mention `__QNX__`, so QNX falls into the Linux `#else`. Keep that one in mind; it comes back in Step 7.
 - **`--sdp`** re-checks uncertain findings against the headers in your SDP. A finding that says *"confirmed missing"* has been verified against your QNX 8.0 install, not guessed.
 - **Info** findings are context. RTKLIB uses `CLOCK_MONOTONIC_RAW` inside `#ifdef CLOCK_MONOTONIC_RAW`, so the tool marks it *self-guarded*: it compiles out on QNX by itself.
 - **`--generate`** wrote `RTKLIB/qnx/qnx-x86_64.cmake`, a CMake toolchain file for QNX.
@@ -103,7 +104,7 @@ cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=qnx/qnx-x86_64.cmake
 Could NOT find BLAS (missing: BLAS_LIBRARIES)
 ```
 
-The unit-test directory declares `find_package(BLAS REQUIRED)`. The QNX SDP doesn't ship BLAS, and RTKLIB only uses BLAS when built with `-DLAPACK`. A static scanner can't know that a dependency is *unnecessary*. That's why you always confirm with a real build.
+The unit-test directory declares `find_package(BLAS REQUIRED)`. The QNX SDP doesn't ship BLAS, and RTKLIB only uses BLAS when built with `-DLAPACK`. The scanner rated RTKLIB 96/100 ("trivial"), yet the project doesn't even configure: a static scanner can't know that a dependency is *unnecessary* or *missing from your SDP*. Scan first, then always confirm with a real build.
 
 ---
 
@@ -151,7 +152,7 @@ cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=qnx/qnx-x86_64.cmake
 cmake --build build-qnx
 ```
 
-`src/stream.c` fails on `B460800` and `B921600`. Look at the code: there's an `__APPLE__` branch and a "regular Linux" `#else`, and QNX falls into the Linux one.
+`src/stream.c` fails on `B460800` and `B921600`. This is the platform switch the scanner flagged in Step 3: there's an `__APPLE__` branch and a "regular Linux" `#else`, and QNX falls into the Linux one.
 
 On QNX, a `speed_t` value *is* the bit rate (`B9600` is defined as `9600`), so rates without a `B…` macro can be passed directly. Add a branch before the Linux `#else`:
 

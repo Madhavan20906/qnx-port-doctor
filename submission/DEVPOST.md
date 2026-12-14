@@ -30,10 +30,10 @@ Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer s
 ## Validation on real projects
 | Project | Files / lines | Errors | Warnings | Score |
 |---|---|---|---|---|
-| eclipse-mosquitto | 754 / 121k | 2 | 15 | 81 |
+| eclipse-mosquitto | 754 / 121k | 2 | 19 | 77 |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 |
-| rtklibexplorer/RTKLIB | [FILL] | [FILL] | [FILL] | 98 |
+| rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 |
 
 All scans take under 2 s. Testing on real repos surfaced six false-positive patterns, which I fixed (e.g. `SYS_TREE_QOS` matched as a syscall number; vendored Windows `wepoll` reported as epoll).
 

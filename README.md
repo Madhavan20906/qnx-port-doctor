@@ -25,8 +25,8 @@ qnx-port-doctor 0.1.0  ->  mosquitto
   VERIFY   getrandom            x1    getrandom()
   INFO     platform-switch      x34   platform switch
   ...
-  errors 2  warnings 15  verify 7  info 40
-  portability score 81/100  ->  small: a few targeted patches
+  errors 2  warnings 19  verify 7  info 29
+  portability score 77/100  ->  small: a few targeted patches
   generated: qnx/qnx-x86_64.cmake, qnx/build-qnx.sh, qnx/build-qnx.bat, qnx/qnx_compat.h
 ```
 
@@ -51,13 +51,14 @@ qnx-port-doctor 0.1.0  ->  mosquitto
 
 ## Validation on real projects
 
-Scans of three widely used IoT/messaging projects (all under 2 s each, no SDP):
+Scans of widely used IoT/messaging and positioning projects (all under 2 s each, no SDP):
 
 | Project | Files / lines | Errors | Warnings | Score | Notable findings |
 |---|---|---|---|---|---|
-| eclipse-mosquitto | 754 / 121k | 2 | 15 | 81 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
+| eclipse-mosquitto | 754 / 121k | 2 | 19 | 77 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 | epoll poller behind `ZMQ_IOTHREAD_POLLER_USE_EPOLL`; TIPC/VSOCK `<linux/*>` behind feature flags; affinity |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 | `/proc/version` read in `Log.c`; `-ldl` |
+| rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 | bare `pthread` link, missing `-lsocket`, `__APPLE__`/else serial switch without QNX (see the codelab) |
 
 `<port project>`: a full port done with this tool is in a companion repository (see the codelab).
 

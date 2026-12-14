@@ -76,3 +76,10 @@ def test_windows_only_switch_not_flagged(tmp_path):
                                   "#ifdef __FreeBSD__\n#define USE_REUSEPORT\n#endif\n")
     d = by_rule(scan(str(tmp_path)))
     assert len(d["platform-switch"]) == 1 and d["platform-switch"][0].line == 9
+
+
+def test_bare_pthread_link(tmp_path):
+    (tmp_path / "CMakeLists.txt").write_text("add_library(x a.c)\ntarget_link_libraries(x m pthread)\n")
+    (tmp_path / "a.c").write_text("int a;\n")
+    d = by_rule(scan(str(tmp_path)))
+    assert "link-dl-pthread" in d
