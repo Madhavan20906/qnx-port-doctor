@@ -56,7 +56,7 @@ def terminal(res: ScanResult, sdp_note: str, out=sys.stdout):
     for rid, fs in group(res.findings).items():
         worst = min((f.severity for f in fs), key=SEV_ORDER.index)
         f0 = fs[0]
-        out.write(f"  {col(worst, f"{worst.upper():<8}")} {rid:<20} x{len(fs):<4} {f0.rule.title}\n")
+        out.write(f"  {col(worst, f'{worst.upper():<8}')} {rid:<20} x{len(fs):<4} {f0.rule.title}\n")
         out.write(f"           first: {f0.path}:{f0.line}  {f0.snippet[:70]}\n")
     out.write(f"\n  errors {c['error']}  warnings {c['warning']}  verify {c['verify']}  info {c['info']}\n")
     out.write(f"  portability score {sc}/100  ->  {effort(sc)}\n\n")

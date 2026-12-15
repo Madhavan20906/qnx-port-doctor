@@ -66,4 +66,4 @@ More rules from the qnx-ports patch history, auto-applied fixes for safe cases, 
 python, qnx, cmake, sarif, github-actions
 
 ## Build and run
-Host tool (Windows/Linux/macOS, Python ≥ 3.8). Targets QNX SDP 8.0 (x86_64, aarch64le). `pip install -e .` then `qnx-port-doctor scan <project> --sdp %QNX_TARGET% --generate`.
+Host tool (any OS with Python ≥ 3.8; CI on Windows and Linux, Python 3.8–3.13). Targets QNX SDP 8.0: x86_64 used end to end for the RTKLIB port; aarch64le toolchain generated but not hardware-tested. `pip install -e .` then `qnx-port-doctor scan <project> --sdp %QNX_TARGET% --generate`.

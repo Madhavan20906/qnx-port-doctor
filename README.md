@@ -2,7 +2,7 @@
 
 **Find what stops a Linux C/C++ project from building on QNX 8.0, check every finding against your installed QNX SDP, and generate the build scaffolding to start the port.**
 
-**Category:** Developer Tooling & Host Tools · **Runs on:** Windows, Linux, macOS host (Python ≥ 3.8, no dependencies) · **Targets:** QNX SDP 8.0, `x86_64` and `aarch64le`
+**Category:** Developer Tooling & Host Tools · **Runs on:** any host with Python ≥ 3.8 and no other dependencies (CI: Windows and Linux, Python 3.8–3.13) · **Targets:** QNX SDP 8.0 `x86_64` (used end to end for a real port) and `aarch64le` (toolchain generated, not hardware-tested)
 
 The QNX open-source ports effort has hundreds of projects to go. Every port starts the same way: grep for `epoll`, find the `<linux/*.h>` includes, discover that `-lrt` doesn't exist, learn that sockets need `-lsocket`, write a CMake toolchain from scratch. qnx-port-doctor turns that first half-day into one command. Its answers are checked against the real SDP headers, not a hard-coded list.
 
@@ -78,7 +78,7 @@ On Windows, run `qnxsdp-env.bat` first so `QNX_TARGET` is set, then use the same
 |---|---|
 | `--sdp DIR` | QNX target dir containing `usr/include` (defaults to `$QNX_TARGET`) |
 | `--generate`, `--gen-dir` | write toolchain / build files / `qnx_compat.h` (default `<project>/qnx`) |
-| `--arch x86_64\|aarch64le` | target architecture (aarch64le for Raspberry Pi 4/5) |
+| `--arch x86_64\|aarch64le` | target architecture (`aarch64le` output is generated but has not been tested on hardware) |
 | `--fail-on error\|warning\|verify` | non-zero exit for CI |
 | `--exclude DIR …`, `--vendored` | skip extra dirs / include vendored dirs |
 | `--explain ollama\|gemini`, `--model` | optional AI explanations |
