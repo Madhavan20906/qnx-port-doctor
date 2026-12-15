@@ -234,6 +234,7 @@ After the fix: **32 of 34**. The two remaining checks are the RTK *kinematic* mo
 - Where both platforms report a fixed solution, positions agree to 0.0 cm.
 - The Linux reference is identical at `-O0`, `-O2` and `-O3`, so it is not the compiler.
 - Valgrind finds no uninitialised reads, so it is not undefined behaviour.
+- Shift every `sin`/`cos`/`atan2`/`exp`/`log`/`pow` result by one unit in the last place on Linux ([`tools/ulp_experiment.sh`](https://github.com/Madhavan20906/rtklib-qnx/blob/main/tools/ulp_experiment.sh)). The same three modes stay identical and the same two diverge, so the cause is ambiguity resolution's sensitivity, not QNX.
 
 Then report it honestly as a difference, and don't loosen the test afterwards. The full write-up is in the [rtklib-qnx README](https://github.com/Madhavan20906/rtklib-qnx#readme).
 
