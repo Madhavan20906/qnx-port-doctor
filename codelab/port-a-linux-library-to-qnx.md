@@ -244,6 +244,7 @@ git format-patch -5 -o patches/
 
 - **One concern per commit**, with the *why* in the message.
 - **Keep Linux behaviour unchanged**, and say so in the PR.
+- The five patches from this codelab are open upstream as [rtklibexplorer/RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975), with Linux `ctest` 70/70 and no new compiler warnings.
 - For the QNX ecosystem, a **separate repository** that pins the upstream commit and holds the patches, toolchain, build script and test runner (not a fork) is easy to review and easy to reproduce.
 
 ---
