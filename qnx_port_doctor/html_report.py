@@ -189,6 +189,7 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .gen li+li{border-top:1px solid var(--grid)}
 footer{color:var(--muted);font-size:13.5px;padding-bottom:32px;overflow-wrap:anywhere}
 
+@media (min-width:1680px){body{zoom:1.2}aside{max-height:calc(100vh/1.2 - 32px)}}
 @media (max-width:960px){
   .wrap{padding:0 20px}
   .main{grid-template-columns:minmax(0,1fr);gap:24px}
@@ -200,7 +201,7 @@ footer{color:var(--muted);font-size:13.5px;padding-bottom:32px;overflow-wrap:any
   .wrap{padding:0 14px}
   .top{grid-template-columns:minmax(0,1fr);padding-top:8px}
   h1{font-size:39px}.score{font-size:88px;margin-top:8px}
-  .sev{grid-template-columns:minmax(0,1fr);padding:12px}.sev .n{font-size:39px}.sev :is(.h,.on){display:none}
+  .sev{grid-template-columns:minmax(0,1fr);padding:12px}.sev .n{font-size:39px}.sev .h{display:none}.sev .k{flex-wrap:wrap}
   .fix{grid-template-columns:minmax(0,1fr);gap:2px}.fix dd{margin-bottom:8px}
   .code div{grid-template-columns:4ch minmax(0,1fr);gap:1ch}
   summary{grid-template-columns:12px minmax(0,1fr) 12px;gap:4px 12px;padding:14px}summary .hits{grid-area:2/2}summary .chev{grid-area:1/3}
@@ -210,7 +211,7 @@ footer{color:var(--muted);font-size:13.5px;padding-bottom:32px;overflow-wrap:any
 @media print{
   :root,:root:has(#th-dark:checked),:root:has(#th-auto:checked){color-scheme:light;--enclosure:#fff}
   html{font-size:12px}.wrap{max-width:none;padding:0}
-  .seg,.search,aside .sub,.link,.chev{display:none!important}
+  .seg,.sev .on,.search,aside .sub,.link,.chev{display:none!important}
   .main{display:block}aside{position:static;max-height:none;overflow:visible;margin-bottom:20px}
   .sev,.ruler,.meter i,.code .on,mark,.needle,.ico{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .code,.loc,.sev,.frow{break-inside:avoid}.loc{break-after:avoid}
@@ -262,7 +263,7 @@ footer{color:var(--muted);font-size:13.5px;padding-bottom:32px;overflow-wrap:any
 const D = __DATA__;
 const SEV = ["error","warning","verify","info"];
 const SEVNAME = {error:"Breaks the build",warning:"Needs a change",verify:"Check in your SDP",info:"Worth a look"};
-const SEVHELP = {error:"Will not compile or link on QNX",warning:"Fix before it builds cleanly",verify:"Depends on your SDP version",info:"Guarded, or for information"};
+const SEVHELP = {error:"Will not compile or link on QNX",warning:"An option, build file or call to adjust",verify:"Depends on your SDP version",info:"Guarded, or for information"};
 const state = {sev:new Set(["error","warning","verify"]), q:"", file:null, showAllFiles:false, open:{}};
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
