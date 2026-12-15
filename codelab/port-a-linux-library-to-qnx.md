@@ -87,6 +87,10 @@ set(CMAKE_C_COMPILER_TARGET gcc_ntox86_64) # = qcc -Vgcc_ntox86_64
 set(CMAKE_SYSROOT $ENV{QNX_TARGET})
 ```
 
+This is what the HTML report looks like for RTKLIB, from a real run on Windows against QNX SDP 8.0:
+
+![qnx-port-doctor report for RTKLIB: 3 warnings, score 94, toolchain generated](../docs/codelab-rtklib-scan.png)
+
 The full report is in `RTKLIB/qnx-port-doctor-out/report.md`. To see findings in VS Code, open `report.sarif` with the *SARIF Viewer* extension.
 
 ---
