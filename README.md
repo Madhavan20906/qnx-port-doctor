@@ -21,7 +21,7 @@
 |---|---|
 | **Category** | Developer Tooling & Host Tools |
 | **Bonus prize** | Best Codelab/Tutorial: [Port a Linux library to QNX 8.0](codelab/port-a-linux-library-to-qnx.md) |
-| **Runs on** | Windows, Linux or macOS with Python 3.8+ and no other dependencies. CI runs Windows and Linux on Python 3.8, 3.10, 3.12 and 3.13. |
+| **Runs on** | Windows or Linux with Python 3.8+ and no other dependencies (standard library only; macOS not yet tested). CI runs Windows and Linux on Python 3.8, 3.10, 3.12 and 3.13. |
 | **Targets** | QNX SDP 8.0. `x86_64` is used end to end for a real port; `aarch64le` toolchains are generated but not hardware-tested. |
 | **Toolchain it generates** | `qcc -Vgcc_ntox86_64` / `q++ -Vgcc_ntox86_64_cxx` (QNX SDP 8.0, GCC 12.2) via a CMake toolchain, meson cross file, autotools script or makefile fragment |
 | **Proof it works with QNX** | [Live run against QNX SDP 8.0 on Windows](#verified-against-a-real-qnx-sdp-80), [a real port it drove to QNX 8.0](#it-drove-a-real-port), [video](https://youtu.be/jN6l5D1VQEk) |
