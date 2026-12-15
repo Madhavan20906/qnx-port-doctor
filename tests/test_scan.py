@@ -122,3 +122,18 @@ def test_sdp_checks_guarded_findings(tmp_path):
     assert by["getrandom"].severity == "info"
     assert by["epoll"].severity != "error" and any("NOT in your SDP" in n for n in by["epoll"].notes)
     assert sdp.stats == {"checked": 3, "available": 2, "missing": 1}
+
+
+def test_sdp_ignores_comments_and_foreign_trees(tmp_path):
+    # Real QNX 8.0 SDP case: epoll_create only appears in an autoconf comment
+    # (python3.13/pyconfig.h) and in valgrind's copies of Linux syscall tables.
+    inc = tmp_path / "sdp" / "usr" / "include"
+    (inc / "python3.13").mkdir(parents=True)
+    (inc / "valgrind").mkdir()
+    (inc / "python3.13" / "pyconfig.h").write_text("/* Define if you have the 'epoll_create' function. */\n")
+    (inc / "valgrind" / "vki.h").write_text("int epoll_create(int);\n")
+    (inc / "random.h").write_text('int getrandom(void *, unsigned long, unsigned); /* real */\nconst char *s = "epoll_wait";\n')
+    sdp = SDP(str(tmp_path / "sdp"))
+    assert sdp.symbol("epoll_create") is None
+    assert sdp.symbol("epoll_wait") is None
+    assert sdp.symbol("getrandom") == "random.h"

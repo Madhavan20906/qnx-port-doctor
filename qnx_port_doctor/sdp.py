@@ -11,6 +11,12 @@ from typing import Dict, List, Optional, Set
 from .scanner import Finding
 
 _IDENT = re.compile(rb"\b[A-Za-z_][A-Za-z0-9_]{2,}\b")
+# Comments and string literals mention APIs without declaring them (e.g. autoconf's
+# "Define if you have the 'epoll_create' function" in pyconfig.h): drop them first.
+_NOISE = re.compile(rb'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"', re.S)
+# Header trees in the SDP that describe *other* operating systems for host tools,
+# not QNX APIs (valgrind ships copies of Linux kernel interfaces under valgrind/vki).
+_SKIP_DIRS = ("valgrind",)
 
 
 class SDP:
@@ -32,14 +38,16 @@ class SDP:
         if self._idx is not None:
             return
         idx: Set[bytes] = set()
-        for d, _, files in os.walk(self.inc):
+        for d, dirs, files in os.walk(self.inc):
+            if d == self.inc:
+                dirs[:] = [x for x in dirs if x not in _SKIP_DIRS]
             for fn in files:
                 p = os.path.join(d, fn)
                 if os.path.getsize(p) > 4_000_000:
                     continue
                 try:
                     with open(p, "rb") as fh:
-                        for ident in _IDENT.findall(fh.read()):
+                        for ident in _IDENT.findall(_NOISE.sub(b" ", fh.read())):
                             if ident not in idx:
                                 idx.add(ident)
                                 self._where[ident] = os.path.relpath(p, self.inc)
