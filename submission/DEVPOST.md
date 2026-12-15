@@ -26,7 +26,7 @@ QNX's open-source ports dashboard has hundreds of ported packages and many more 
 - Optional AI explanations (local Ollama or Gemini), clearly labelled unverified. The tool works fully without them.
 
 ## How I built it
-Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer strips comments and strings while keeping line numbers; a preprocessor stack tracks `#if` context; rules are data (`rules.py`); the SDP resolver indexes every identifier in `$QNX_TARGET/usr/include` once per run. 7 unit tests, plus CI.
+Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer strips comments and strings while keeping line numbers; a preprocessor stack tracks `#if` context; rules are data (`rules.py`); the SDP resolver indexes every identifier in `$QNX_TARGET/usr/include` once per run. 11 unit tests, plus CI.
 
 ## Validation on real projects
 | Project | Files / lines | Errors | Warnings | Score |
@@ -34,13 +34,13 @@ Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer s
 | eclipse-mosquitto | 754 / 121k | 0 | 19 | 83 |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 |
-| rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 |
+| rtklibexplorer/RTKLIB | 300+ files | 0 | 3 | 94 |
 
 All scans take under 2 s. Testing on real repos surfaced six false-positive patterns, which I fixed (e.g. `SYS_TREE_QOS` matched as a syscall number; vendored Windows `wepoll` reported as epoll).
 
 **It found a real issue:** paho.mqtt.c claims QNX support, but its trace header reads `/proc/version`, which doesn't exist as a text file on QNX, so the OS version was silently missing. I wrote and tested an upstream fix (`uname()` fallback).
 
-**It drove a real port:** RTKLIB, centimeter-level GNSS positioning, ported to QNX 8.0 with this tool ([rtklib-qnx](https://github.com/Madhavan20906/rtklib-qnx), separate entry).
+**It drove a real port:** RTKLIB, centimeter-level GNSS positioning, ported to QNX 8.0 with this tool ([rtklib-qnx](https://github.com/Madhavan20906/rtklib-qnx), separate entry). The real `qcc` build then hit one problem the scanner had missed: `rtkrcv/vt.c` defines `_POSIX_C_SOURCE 2`, and QNX's headers refuse `<pthread.h>` below POSIX.1b-1993. I turned it into a new rule (`posix-c-source-too-low`, with a test), so the next port gets the warning before compiling. The port also hit a runtime-only bug (unit tests overflowing QNX's smaller main-thread stack), which a static scanner can't see; the codelab teaches how to catch it.
 
 **SDP verification run (real QNX 8.0 headers):** [FILL: paste the `--sdp` result line, e.g. "N findings re-graded"]
 

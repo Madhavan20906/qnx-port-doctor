@@ -58,7 +58,7 @@ Scans of widely used IoT/messaging and positioning projects (all under 2 s each,
 | eclipse-mosquitto | 754 / 121k | 0 | 19 | 83 | `<linux/in.h>` in `net_mosq.c`; epoll back-end behind `WITH_EPOLL`; `-lrt`/`-ldl` in Makefiles |
 | zeromq/libzmq | 493 / 92k | 0 | 26 | 79 | epoll poller behind `ZMQ_IOTHREAD_POLLER_USE_EPOLL`; TIPC/VSOCK `<linux/*>` behind feature flags; affinity |
 | eclipse-paho/paho.mqtt.c | 115 / 68k | 2 | 3 | 92 | `/proc/version` read in `Log.c`; `-ldl` |
-| rtklibexplorer/RTKLIB | 300+ files | 0 | 2 | 96 | bare `pthread` link, missing `-lsocket`, `__APPLE__`/else serial switch without QNX (see the codelab) |
+| rtklibexplorer/RTKLIB | 300+ files | 0 | 3 | 94 | bare `pthread` link, missing `-lsocket`, `_POSIX_C_SOURCE 2` in `rtkrcv/vt.c`, `__APPLE__`/else serial switch without QNX (see the codelab) |
 
 `<port project>`: a full port done with this tool is in a companion repository (see the codelab).
 

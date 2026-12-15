@@ -1,13 +1,13 @@
 # Codelab: Port a Linux C library to QNX 8.0, using RTKLIB as the worked example
 
-**Duration:** about 60 minutes · **Level:** intermediate C · **You'll need:** a Windows or Linux host, QNX SDP 8.0 (free through QNX Everywhere), a QNX 8.0 x86_64 target (a VMware VM created with the QNX Toolkit for VS Code works), git, CMake ≥ 3.16, Ninja, Python ≥ 3.8.
+**Duration:** about 75 minutes · **Level:** intermediate C · **You'll need:** a Windows or Linux host, QNX SDP 8.0 (free through QNX Everywhere), a QNX 8.0 x86_64 target (a VMware VM created with the QNX Toolkit for VS Code works), git, CMake ≥ 3.16, Ninja, Python ≥ 3.8.
 
 ## What you'll build
 
 You'll take [RTKLIB](https://github.com/rtklibexplorer/RTKLIB), a widely used open-source GNSS positioning library that has never targeted QNX, and:
 
 1. find everything that blocks it from building on QNX, before compiling anything;
-2. write three small, upstreamable patches;
+2. write five small, upstreamable patches (three found by scanning and building, two only by running on the target);
 3. cross-build it with `qcc` through CMake;
 4. prove on a QNX target that it computes **the same positions as on Linux**.
 
@@ -72,7 +72,7 @@ qnx-port-doctor scan RTKLIB --sdp %QNX_TARGET% --generate
 
 Read the output top to bottom:
 
-- **Errors and warnings** are things that will break. For RTKLIB it reports two: `target_link_libraries(rtklib m pthread)` in `src/CMakeLists.txt` hard-codes a Linux library name, and the project uses BSD sockets without linking `libsocket`.
+- **Errors and warnings** are things that will break. For RTKLIB it reports three: `target_link_libraries(rtklib m pthread)` in `src/CMakeLists.txt` hard-codes a Linux library name, the project uses BSD sockets without linking `libsocket`, and `app/consapp/rtkrcv/vt.c` defines `_POSIX_C_SOURCE 2`, which QNX's headers reject once `<pthread.h>` is included (Step 8). That last rule was added to the tool **after** this port hit the problem on a real `qcc` build. That is how a scanner should grow.
 - **Platform switches**: it flags `#ifdef __APPLE__ … #else` blocks in `src/stream.c` that never mention `__QNX__`, so QNX falls into the Linux `#else`. Keep that one in mind; it comes back in Step 7.
 - **`--sdp`** re-checks uncertain findings against the headers in your SDP. A finding that says *"confirmed missing"* has been verified against your QNX 8.0 install, not guessed.
 - **Info** findings are context. RTKLIB uses `CLOCK_MONOTONIC_RAW` inside `#ifdef CLOCK_MONOTONIC_RAW`, so the tool marks it *self-guarded*: it compiles out on QNX by itself.
@@ -104,7 +104,7 @@ cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=qnx/qnx-x86_64.cmake
 Could NOT find BLAS (missing: BLAS_LIBRARIES)
 ```
 
-The unit-test directory declares `find_package(BLAS REQUIRED)`. The QNX SDP doesn't ship BLAS, and RTKLIB only uses BLAS when built with `-DLAPACK`. The scanner rated RTKLIB 96/100 ("trivial"), yet the project doesn't even configure: a static scanner can't know that a dependency is *unnecessary* or *missing from your SDP*. Scan first, then always confirm with a real build.
+The unit-test directory declares `find_package(BLAS REQUIRED)`. The QNX SDP doesn't ship BLAS, and RTKLIB only uses BLAS when built with `-DLAPACK`. The scanner rated RTKLIB 94/100 ("trivial"), yet the project doesn't even configure: a static scanner can't know that a dependency is *unnecessary* or *missing from your SDP*. Scan first, then always confirm with a real build.
 
 ---
 
@@ -165,11 +165,28 @@ On QNX, a `speed_t` value *is* the bit rate (`B9600` is defined as `9600`), so r
 
 Check the claim against your own SDP instead of trusting this codelab: open `%QNX_TARGET%\usr\include\termios.h` and look at how `B9600` is defined.
 
-Build again. It should now complete, producing `lib/librtklib.so` and the console apps in `bin/`.
+Build again. The library now compiles, but the build stops in `rtkrcv`.
 
 ---
 
-## Step 8: Prove it works on QNX: same answers as Linux (10 min)
+## Step 8: Write patch 4, the POSIX level (5 min)
+
+```
+app/consapp/rtkrcv/vt.c ... In file included from src/rtklib.h:51:
+target/qnx/usr/include/pthread.h:37:2: error: #error POSIX Threads needs P1003.1b-1993 or later
+```
+
+`vt.c` starts with `#define _POSIX_C_SOURCE 2`, which asks for POSIX.2 from 1992. It then includes `rtklib.h`, which includes `<pthread.h>`. glibc lets that pass; QNX's headers enforce the standard: threads arrived in POSIX.1b (1993), so they refuse. Every other RTKLIB source already uses `200112L`, so the fix is one line:
+
+```c
+#define _POSIX_C_SOURCE 200112L
+```
+
+Raising a feature-test macro only exposes more interfaces, so Linux and macOS builds are unaffected. Build again: it now completes, producing `lib/librtklib.so`, the console apps in `bin/` and the unit tests.
+
+---
+
+## Step 9: Prove it works on QNX: same answers as Linux (10 min)
 
 "It compiles" isn't a port. A positioning library has to produce *the same positions*.
 
@@ -185,15 +202,44 @@ Build again. It should now complete, producing `lib/librtklib.so` and the consol
    ```
 3. **On the target**, run the same command (with `LD_LIBRARY_PATH` pointing at `lib/`) and compare epoch by epoch: same timestamps, same fix quality, positions within 1e-7°. Don't use a plain `diff`: `.pos` headers contain paths and timestamps.
 
-QNX target images don't ship Python or ctest, so write the comparison in POSIX `sh` + `awk`. A ready-made runner is [`scripts/run_tests_qnx.sh`](https://github.com/Madhavan20906/rtklib-qnx/blob/main/scripts/run_tests_qnx.sh). It runs RTKLIB's unit tests plus five positioning modes and receiver decoding, then prints `34 passed, 0 failed`.
+QNX target images don't ship Python or ctest, so write the comparison in POSIX `sh` + `awk`. A ready-made runner is [`scripts/run_tests_qnx.sh`](https://github.com/Madhavan20906/rtklib-qnx/blob/main/scripts/run_tests_qnx.sh). It runs RTKLIB's unit tests plus five positioning modes and receiver decoding (34 checks).
+
+**Coming from Windows?** Git for Windows converts text files to CRLF line endings. QNX's `sh` can't run a script with CRLF endings, and a line-by-line comparison against a CRLF reference file fails on every line. Strip them on the target (`tr -d '\r' < run_tests_qnx.sh > t.sh`) and make comparisons ignore a trailing `\r`. The real port lost ten minutes to a "2,484 differing lines" convbin failure that was nothing but line endings.
 
 ---
 
-## Step 9: Package it for upstream and the community (5 min)
+## Step 10: Fix what only the target can show you (10 min)
+
+The first real run on QNX 8.0 gave **26 of 34**. Five unit tests (`t_rinex`, `t_preceph`, `t_gloeph`, `t_ionex`, `t_tle`) died instantly:
+
+```
+Memory fault (core dumped)
+```
+
+No output at all means the crash happens before the first `printf`. Look at the locals: each test declares `nav_t`, `obs_t` or `tle_t` on the stack, about 1 MB in total. Linux gives the main thread 8 MB of stack; QNX gives it much less by default. You can prove the cause on Linux in one line:
+
+```sh
+(ulimit -s 512; ./t_rinex)    # Segmentation fault, same as on QNX
+(ulimit -s 1024; ./t_rinex)   # passes
+```
+
+No static scanner flags this reliably: it depends on struct sizes and the call graph. **Patch 5** declares those locals `static` (each test function runs once, so behaviour is unchanged); the tests then pass even with a 256 KB stack. The same bug was in the port's own benchmark tool, `rtkbench`, and got the same fix. If you can't change the code, QNX also lets you set the main thread's stack size at link time.
+
+After the fix: **32 of 34**. The two remaining checks are the RTK *kinematic* modes, and they teach the last lesson: **know when a difference is not a bug**. Single, DGPS and static positioning are bit-identical to Linux. Kinematic RTK resolves integer ambiguities with a ratio test, a hard threshold, so a last-bit floating-point difference can flip one fix/float decision and the filter then diverges. Investigate before you explain it away:
+
+- Where both platforms report a fixed solution, positions agree to 0.0 cm.
+- The Linux reference is identical at `-O0`, `-O2` and `-O3`, so it is not the compiler.
+- Valgrind finds no uninitialised reads, so it is not undefined behaviour.
+
+Then report it honestly as a difference, and don't loosen the test afterwards. The full write-up is in the [rtklib-qnx README](https://github.com/Madhavan20906/rtklib-qnx#readme).
+
+---
+
+## Step 11: Package it for upstream and the community (5 min)
 
 ```sh
 git add -A && git commit -s -m "cmake: link Threads::Threads, and libsocket on QNX"
-git format-patch -3 -o patches/
+git format-patch -5 -o patches/
 ```
 
 - **One concern per commit**, with the *why* in the message.
@@ -207,6 +253,8 @@ git format-patch -3 -o patches/
 - QNX is POSIX; ports break on Linux assumptions: link libraries, Linux-only APIs, `/proc`, termios constants.
 - Scan first (`qnx-port-doctor --sdp`), then let a real `qcc` build confirm.
 - `CMAKE_SYSTEM_NAME QNX` + `qcc` + `CMAKE_SYSROOT=$QNX_TARGET` is a complete CMake toolchain.
-- Verify a port by comparing *outputs* with Linux, not just by compiling.
+- Strict headers matter: QNX enforces feature-test macros (`_POSIX_C_SOURCE`) that glibc lets slide.
+- Some bugs only exist at runtime on the target. Smaller default stacks expose large stack locals; `ulimit -s` reproduces them on Linux.
+- Verify a port by comparing *outputs* with Linux, not just by compiling, and investigate every difference before you call it a bug or a non-bug.
 
 **Next:** run RTKLIB's real-time solver at `SCHED_FIFO` priority under CPU load and measure per-epoch latency. The [`rtkbench`](https://github.com/Madhavan20906/rtklib-qnx/blob/main/bench/rtkbench.c) tool in rtklib-qnx shows how.

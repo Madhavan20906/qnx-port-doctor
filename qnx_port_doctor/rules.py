@@ -38,6 +38,15 @@ RULES: List[Rule] = [
       "<linux/can.h> -> QNX CAN dev-can-* resource manager API, <linux/i2c-dev.h> -> "
       "QNX i2c devctl() API (<hw/i2c.h>), <linux/spi/spidev.h> -> <hw/spi-master.h>, "
       "<linux/input.h> -> QNX Input/Screen events."),
+    R("posix-c-source-too-low", "regex",
+      r"#\s*define\s+_POSIX_C_SOURCE\s+(1|2|199009L?|199209L?)\b", "warning",
+      "_POSIX_C_SOURCE below POSIX.1b-1993",
+      "QNX's strict headers stop the build when this file reaches <pthread.h> or <sched.h> "
+      "(directly or through a project header) with _POSIX_C_SOURCE below 199309L: "
+      "'#error POSIX Threads needs P1003.1b-1993 or later'. glibc accepts it, so it goes "
+      "unnoticed on Linux. Raise it to 200112L (or 200809L); that only exposes more interfaces. "
+      "Found in RTKLIB's rtkrcv/vt.c during a real QNX 8.0 port.",
+      ["#define _POSIX_C_SOURCE 200112L"]),
     R("asm-header", "regex", r"#\s*include\s*<asm/[^>]+>", "error",
       "Linux <asm/*> header", "Remove; use <stdint.h>, <gulliver.h> (endianness) or compiler builtins."),
     R("epoll", "include", "sys/epoll.h", "error", "epoll (Linux-only event API)",

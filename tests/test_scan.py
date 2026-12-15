@@ -95,3 +95,9 @@ def test_android_branch_is_guarded(tmp_path):
     (tmp_path / "a.c").write_text("#ifdef __ANDROID__\n#include <linux/in.h>\n#endif\n")
     f = by_rule(scan(str(tmp_path)))["linux-uapi-header"][0]
     assert f.severity == "info" and f.guarded
+
+
+def test_posix_c_source_too_low():
+    d = by_rule(scan(SAMPLE))
+    hits = [(os.path.basename(f.path), f.line) for f in d.get("posix-c-source-too-low", [])]
+    assert hits == [("vt.c", 2)], hits
