@@ -22,6 +22,7 @@ class SDP:
                                     f"(the one containing usr/include)")
         self._idx: Optional[Set[bytes]] = None
         self._where: Dict[bytes, str] = {}
+        self.stats = {"checked": 0, "available": 0, "missing": 0}
 
     def header(self, name: str) -> Optional[str]:
         p = os.path.join(self.inc, *name.split("/"))
@@ -65,39 +66,50 @@ def _matched_header(f: Finding) -> Optional[str]:
 
 
 def resolve(findings: List[Finding], sdp: SDP) -> int:
-    """Re-grade findings in place. Returns how many were changed."""
+    """Check findings against the SDP headers and re-grade them in place.
+
+    Returns how many findings changed severity. Counts of everything checked are
+    left in sdp.stats: {"checked", "available", "missing"}.
+
+    Findings inside a guard (a Linux-only #if branch, a self-guard or an optional
+    feature block) are checked too, because the answer tells the porter whether the
+    guarded path could be enabled on QNX. A guarded finding is downgraded when the
+    API is available, but never upgraded to an error when it is missing: the guard
+    already keeps that code out of a QNX build.
+    """
     changed = 0
+    stats = {"checked": 0, "available": 0, "missing": 0}
     for f in findings:
         r = f.rule
-        if f.guarded:
-            continue
         if r.sdp_header:
             hdr = _matched_header(f) if r.sdp_header == "__match__" or r.kind == "include" else r.sdp_header
             if not hdr:
                 continue
-            where = sdp.header(hdr)
-            if where:
-                if f.severity != "info":
-                    f.notes.append(f"<{hdr}> IS present in your SDP: availability confirmed; "
-                                   f"verify the semantics match.")
-                    f.severity = "info"; changed += 1
-            else:
-                f.notes.append(f"<{hdr}> is NOT in your SDP ({sdp.inc}): confirmed missing.")
-                if f.severity != "error":
-                    f.severity = "error"; changed += 1
+            what, where = f"<{hdr}>", sdp.header(hdr)
         elif r.sdp_symbols:
             syms = [re.sub(r"\s*\($", "", f.match)] if r.sdp_symbols == ["__match__"] else r.sdp_symbols
             if r.kind == "call":
                 syms = [re.sub(r"\s*\($", "", f.match)]
-            found = [(s, sdp.symbol(s)) for s in syms]
-            hits = [(s, w) for s, w in found if w]
-            if hits:
-                s, w = hits[0]
-                f.notes.append(f"'{s}' is declared in your SDP ({w}): available; verify semantics.")
-                if f.severity != "info":
-                    f.severity = "info"; changed += 1
+            hits = [(s, w) for s, w in ((s, sdp.symbol(s)) for s in syms) if w]
+            what, where = (f"'{hits[0][0]}'", hits[0][1]) if hits else (f"'{syms[0]}'", None)
+        else:
+            continue
+        stats["checked"] += 1
+        if where:
+            stats["available"] += 1
+            f.notes.append(f"{what} is available in your SDP ({os.path.relpath(where, sdp.inc) if os.path.isabs(where) else where}): "
+                           + ("this guarded path could be enabled on QNX; verify the semantics match."
+                              if f.guarded else "availability confirmed; verify the semantics match."))
+            if f.severity != "info":
+                f.severity = "info"; changed += 1
+        else:
+            stats["missing"] += 1
+            if f.guarded:
+                f.notes.append(f"{what} is NOT in your SDP: confirmed missing. Keep this guarded path "
+                               f"disabled for QNX.")
             else:
-                f.notes.append(f"'{syms[0]}' is not declared anywhere in your SDP headers: confirmed missing.")
+                f.notes.append(f"{what} is NOT in your SDP ({sdp.inc}): confirmed missing.")
                 if f.severity != "error":
                     f.severity = "error"; changed += 1
+    sdp.stats = stats
     return changed

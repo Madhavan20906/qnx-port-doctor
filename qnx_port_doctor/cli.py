@@ -27,7 +27,9 @@ def cmd_scan(a) -> int:
         try:
             sdp = SDP(target)
             n = resolve(res.findings, sdp)
-            sdp_note = f"{sdp.target} ({n} findings re-graded against real headers)"
+            st = sdp.stats
+            sdp_note = (f"{sdp.target} ({st['checked']} findings checked against the real headers: "
+                        f"{st['available']} available, {st['missing']} missing; {n} re-graded)")
         except FileNotFoundError as e:
             sdp_note = f"unavailable: {e}"
 

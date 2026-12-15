@@ -101,3 +101,24 @@ def test_posix_c_source_too_low():
     d = by_rule(scan(SAMPLE))
     hits = [(os.path.basename(f.path), f.line) for f in d.get("posix-c-source-too-low", [])]
     assert hits == [("vt.c", 2)], hits
+
+
+def test_sdp_checks_guarded_findings(tmp_path):
+    # Guarded code is checked too: available -> info with a hint, missing -> note only, never an error.
+    inc = tmp_path / "sdp" / "usr" / "include"
+    (inc / "sys").mkdir(parents=True)
+    (inc / "malloc.h").write_text("void *malloc(unsigned long);\n")
+    (inc / "sys" / "random.h").write_text("int getrandom(void *, unsigned long, unsigned);\n")
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "x.c").write_text(
+        "#ifdef WITH_TRACKING\n#include <malloc.h>\n#endif\n"
+        "#ifdef HAVE_GETRANDOM\nint r(void){ return getrandom(0, 0, 0); }\n#endif\n"
+        "#ifdef WITH_EPOLL\n#include <sys/epoll.h>\n#endif\n")
+    res = scan(str(tmp_path / "p"))
+    sdp = SDP(str(tmp_path / "sdp"))
+    resolve(res.findings, sdp)
+    by = {f.rule.id: f for f in res.findings}
+    assert by["glibc-only-header"].severity == "info"
+    assert by["getrandom"].severity == "info"
+    assert by["epoll"].severity != "error" and any("NOT in your SDP" in n for n in by["epoll"].notes)
+    assert sdp.stats == {"checked": 3, "available": 2, "missing": 1}
