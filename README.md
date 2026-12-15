@@ -62,6 +62,24 @@ Scans of widely used IoT/messaging and positioning projects (all under 2 s each,
 
 `<port project>`: a full port done with this tool is in a companion repository (see the codelab).
 
+### Verified against a real QNX SDP 8.0 (Windows host)
+
+```
+> qnx-port-doctor scan mosquitto --sdp %QNX_TARGET%
+  SDP: D:\QNX_SDP\target\qnx (20 findings checked against the real headers: 7 available, 13 missing; 7 re-graded)
+  errors 0  warnings 19  verify 0  info 38
+  portability score 86/100  ->  small: a few targeted patches
+```
+
+All 20 header and symbol questions are answered from the installed headers:
+- **Confirmed missing:** epoll (12 references, all behind `WITH_EPOLL`) and `getrandom()` (behind `HAVE_GETRANDOM`).
+- **Available:** `<malloc.h>` and the glibc memory functions.
+
+That run also drove three fixes:
+- guarded code is now checked too;
+- comments and valgrind's bundled Linux headers no longer count as declarations;
+- Python 3.8–3.11 compatibility.
+
 ## Install and use
 
 ```bash

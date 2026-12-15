@@ -42,10 +42,15 @@ All scans take under 2 s. Testing on real repos surfaced six false-positive patt
 
 **It drove a real port:** RTKLIB, centimeter-level GNSS positioning, ported to QNX 8.0 with this tool ([rtklib-qnx](https://github.com/Madhavan20906/rtklib-qnx), separate entry). The fixes are open upstream as [RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975). The real `qcc` build then hit one problem the scanner had missed: `rtkrcv/vt.c` defines `_POSIX_C_SOURCE 2`, and QNX's headers refuse `<pthread.h>` below POSIX.1b-1993. I turned it into a new rule (`posix-c-source-too-low`, with a test), so the next port gets the warning before compiling. The port also hit a runtime-only bug (unit tests overflowing QNX's smaller main-thread stack), which a static scanner can't see; the codelab teaches how to catch it.
 
-**SDP verification run (real QNX 8.0 headers):** [FILL: paste the `--sdp` result line, e.g. "N findings re-graded"]
+**SDP verification run (Windows, real QNX SDP 8.0 headers):** mosquitto, `--sdp %QNX_TARGET%`: *20 findings checked against the real headers: 7 available, 13 missing*. Confirmed missing: epoll (12 references, behind `WITH_EPOLL`) and `getrandom()` (behind `HAVE_GETRANDOM`, so keep it off). Available: `<malloc.h>` and the glibc memory functions. Result: 0 errors, 0 open questions, score 86/100.
 
 ## Challenges
 False positives. A naive grep is useless on real projects: the first scans of libzmq and mosquitto were noisy. Context tracking (Linux guards, self-guards, feature flags, vendored dirs, Windows-only switches) is what made the output trustworthy.
+
+The real QNX SDP 8.0 on Windows found three more problems that my Linux tests could not:
+- **Guarded findings were skipped.** All 7 of mosquitto's open questions sat inside feature blocks, so the first real run printed "0 re-graded". The SDP check now covers guarded code too, without ever raising guarded code to an error.
+- **Comments looked like declarations.** `epoll_create` and `getrandom` appeared "available" because they occur in comments of bundled third-party headers (`python3.13/pyconfig.h`) and in valgrind's copies of Linux headers. I proved it with `findstr` on the SDP. The index now ignores comments, string literals and valgrind's Linux tree. Each case is now a regression test.
+- **Two Python 3.12-only f-strings** would have crashed the tool on Python 3.8–3.11. CI now runs Windows and Linux on Python 3.8–3.13.
 
 ## What I learned
 How QNX differs from Linux in practice: libsocket, run masks, `/proc` as a devctl filesystem, `SHM_ANON`, QNX termios. Also that most "portable POSIX" projects are portable to Linux and macOS, not to POSIX.
