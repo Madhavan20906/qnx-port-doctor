@@ -11,7 +11,7 @@
 [![Python 3.8+](https://img.shields.io/badge/Python-3.8%E2%80%933.13-4D585C)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4D585C)](LICENSE)
 
-**[Demo video (2:27)](VIDEO_LINK)** · **[Codelab](codelab/port-a-linux-library-to-qnx.md)** · **[Verified on a real SDP](#verified-against-a-real-qnx-sdp-80)** · **[Install](#install-and-use)**
+**[Demo video (2:27)](https://youtu.be/jN6l5D1VQEk)** · **[Codelab](codelab/port-a-linux-library-to-qnx.md)** · **[Verified on a real SDP](#verified-against-a-real-qnx-sdp-80)** · **[Install](#install-and-use)**
 
 ![HTML report for eclipse-mosquitto, verified against a real QNX SDP 8.0 on Windows: score 86, 20 findings checked against the SDP headers, epoll confirmed missing](docs/report-preview.png)
 
@@ -24,7 +24,7 @@
 | **Runs on** | Windows, Linux or macOS with Python 3.8+ and no other dependencies. CI runs Windows and Linux on Python 3.8, 3.10, 3.12 and 3.13. |
 | **Targets** | QNX SDP 8.0. `x86_64` is used end to end for a real port; `aarch64le` toolchains are generated but not hardware-tested. |
 | **Toolchain it generates** | `qcc -Vgcc_ntox86_64` / `q++ -Vgcc_ntox86_64_cxx` (QNX SDP 8.0, GCC 12.2) via a CMake toolchain, meson cross file, autotools script or makefile fragment |
-| **Proof it works with QNX** | [Live run against QNX SDP 8.0 on Windows](#verified-against-a-real-qnx-sdp-80), [a real port it drove to QNX 8.0](#it-drove-a-real-port), [video](VIDEO_LINK) |
+| **Proof it works with QNX** | [Live run against QNX SDP 8.0 on Windows](#verified-against-a-real-qnx-sdp-80), [a real port it drove to QNX 8.0](#it-drove-a-real-port), [video](https://youtu.be/jN6l5D1VQEk) |
 
 ---
 
@@ -54,7 +54,7 @@ qnx-port-doctor scan path/to/project --sdp "$QNX_TARGET" --generate --open
 
 ## Verified against a real QNX SDP 8.0
 
-Run on Windows 11 with QNX SDP 8.0 installed (the full run is in the [video](VIDEO_LINK)):
+Run on Windows 11 with QNX SDP 8.0 installed (the full run is in the [video](https://youtu.be/jN6l5D1VQEk)):
 
 ```
 > qnx-port-doctor scan mosquitto --sdp %QNX_TARGET%
@@ -215,7 +215,7 @@ qnx-port-doctor rules                                                # list all 
 | Criterion | The short answer | Evidence |
 |---|---|---|
 | **Technological Implementation** | A preprocessor-aware scanner with 43 rules, an SDP header and symbol index, generators for four build systems, and five report formats including SARIF. It runs against a real QNX SDP 8.0 on Windows, with 14 tests in CI on two operating systems and four Python versions. | [How it works](#how-it-works), [real SDP run](#verified-against-a-real-qnx-sdp-80), [`tests/`](tests/) |
-| **Design** | One command from repository to verified report and build scaffolding. An interactive report with a score, an effort scale, the files where the work is, and every finding next to its QNX fix. Works in CI and in VS Code. | [report screenshot](docs/report-preview.png), [example report](docs/example-report-mosquitto.html), [video](VIDEO_LINK) |
+| **Design** | One command from repository to verified report and build scaffolding. An interactive report with a score, an effort scale, the files where the work is, and every finding next to its QNX fix. Works in CI and in VS Code. | [report screenshot](docs/report-preview.png), [example report](docs/example-report-mosquitto.html), [video](https://youtu.be/jN6l5D1VQEk) |
 | **Potential Impact** | Every QNX port starts with the same discovery work. This tool makes it minutes instead of days, and its answers track the SDP you actually have. It already drove a real port with an upstream pull request. | [It drove a real port](#it-drove-a-real-port), [RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975) |
 | **Innovation & AI Creativity** | Verification against real SDP headers instead of a fixed list, guard-aware triage, QNX-native fixes, and generated toolchains. Optional AI patches are offered but clearly marked unverified. | [Context handling](#context-so-it-doesnt-drown-you-in-noise), [`qnx_port_doctor/explain.py`](qnx_port_doctor/explain.py) |
 

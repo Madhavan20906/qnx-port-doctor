@@ -5,7 +5,7 @@
 **Category:** Developer Tooling & Host Tools
 **Bonus prize:** Best Codelab / Tutorial. Codelab URL: https://github.com/Madhavan20906/qnx-port-doctor/blob/main/codelab/port-a-linux-library-to-qnx.md
 **Repo:** https://github.com/Madhavan20906/qnx-port-doctor
-**Video:** [FILL YouTube link]
+**Video:** https://youtu.be/jN6l5D1VQEk
 
 ---
 
@@ -38,7 +38,7 @@ Pure Python, no dependencies (runs anywhere the QNX SDP runs). A light C lexer s
 
 All scans take under 2 s. Testing on real repos surfaced six false-positive patterns, which I fixed (e.g. `SYS_TREE_QOS` matched as a syscall number; vendored Windows `wepoll` reported as epoll).
 
-**It found a real issue:** paho.mqtt.c claims QNX support, but its trace header reads `/proc/version`, which doesn't exist as a text file on QNX, so the OS version was silently missing. I wrote and tested an upstream fix (`uname()` fallback).
+**It found a real issue:** paho.mqtt.c claims QNX support, but its trace header reads `/proc/version`, which doesn't exist as a text file on QNX, so the OS version was silently missing. I wrote a fix (a `uname()` fallback); it has not been submitted upstream yet.
 
 **It drove a real port:** RTKLIB, centimeter-level GNSS positioning, ported to QNX 8.0 with this tool ([rtklib-qnx](https://github.com/Madhavan20906/rtklib-qnx), separate entry). The fixes are open upstream as [RTKLIB#975](https://github.com/rtklibexplorer/RTKLIB/pull/975). The real `qcc` build then hit one problem the scanner had missed: `rtkrcv/vt.c` defines `_POSIX_C_SOURCE 2`, and QNX's headers refuse `<pthread.h>` below POSIX.1b-1993. I turned it into a new rule (`posix-c-source-too-low`, with a test), so the next port gets the warning before compiling. The port also hit a runtime-only bug (unit tests overflowing QNX's smaller main-thread stack), which a static scanner can't see; the codelab teaches how to catch it.
 
