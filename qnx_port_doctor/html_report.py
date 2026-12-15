@@ -48,184 +48,251 @@ TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QNX 8.0 port survey</title>
 <style>
+/* Two surface levels: the enclosure (controls, labels) and the well (evidence from the scan). */
 :root{
-  --canvas:#EEF1F4; --paper:#FFFFFF; --ink:#172230; --muted:#5E6C7B; --rule:#D6DDE4; --wash:#F6F8FA;
-  --error:#B42318; --warning:#A15C07; --verify:#1F5FA0; --info:#7A8693; --ok:#0F7663;
+  color-scheme:light;
+  --enclosure:light-dark(#E3E7E7,#272D30); --raised:light-dark(#F1F4F4,#333A3E); --well:light-dark(#FCFDFD,#14181A);
+  --edge:light-dark(#B4BDBF,#454E52); --grid:light-dark(#E2E7E7,#262D30);
+  --text:light-dark(#171C1E,#EEF2F2); --muted:light-dark(#4D585C,#ABB5B8);
+  --error:light-dark(#B5123F,#F0506E); --warning:light-dark(#946A00,#DDA520); --verify:light-dark(#5F3FB0,#B39BF2); --info:light-dark(#5B676B,#97A3A7);
+  --errorink:light-dark(#A50F38,#FF8196); --warningink:light-dark(#795600,#E6B23A); --verifyink:light-dark(#5F3FB0,#B9A3F5); --infoink:light-dark(#4D585C,#ABB5B8);
+  --ok:light-dark(#0B6CB0,#3FA3E6); --okink:light-dark(#095C97,#62B8F2);
+  --hit:light-dark(#FBEFC9,#3A3013); --mark:light-dark(#F0CB5B,#8A6912);
+  --din:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",system-ui,sans-serif;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
-  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
-  --mono:"Cascadia Code","JetBrains Mono",Consolas,"SFMono-Regular",Menlo,monospace;
+  --mono:"Cascadia Mono","SF Mono",Consolas,Menlo,monospace;
 }
+:root:has(#th-dark:checked){color-scheme:dark}
+:root:has(#th-auto:checked){color-scheme:light dark}
 *{box-sizing:border-box}
-html{background:var(--canvas);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+html{background:var(--enclosure);color:var(--text);font:15px/1.5 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;scroll-padding-top:16px}
 body{margin:0}
-a{color:var(--verify)}
-:focus-visible{outline:2px solid var(--verify);outline-offset:2px;border-radius:3px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+button{font:inherit;color:inherit}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}
+ul{list-style:none}
+h1,h2{font-family:var(--din);font-weight:600}
+h2{font-size:20px;line-height:1.2}
+code,.mono{font:13px/1.5 var(--mono)}
+:focus-visible{outline:2px solid var(--verify);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wrap{max-width:1320px;margin:0 auto;padding:0 32px}
+.well{background:var(--well);border:1px solid var(--edge);border-radius:4px}
+.link{background:none;border:0;padding:2px 0;color:var(--verifyink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sub{color:var(--muted)}
 
-/* ---------- header ---------- */
-header.top{background:var(--paper);border-bottom:1px solid var(--rule)}
-header.top .wrap{display:grid;grid-template-columns:1fr minmax(320px,420px);gap:40px;align-items:end;padding-top:34px;padding-bottom:28px}
-.kicker{color:var(--muted);font-size:14px;margin:0 0 6px}
-h1{font:650 44px/1.05 var(--display);letter-spacing:-.02em;margin:0;word-break:break-word}
-.verdict{margin:14px 0 0;font-size:17px;max-width:62ch}
-.facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 0;padding:0;list-style:none;color:var(--muted);font-size:14px}
-.facts b{color:var(--ink);font-weight:600}
-.sdp-yes b{color:var(--ok)}
+/* severity: colour is always paired with a shape and a word */
+.s-error{--c:var(--error);--ink:var(--errorink)}.s-warning{--c:var(--warning);--ink:var(--warningink)}
+.s-verify{--c:var(--verify);--ink:var(--verifyink)}.s-info{--c:var(--info);--ink:var(--infoink)}
+.ico{display:inline-block;width:12px;height:12px;flex:none;border:2px solid var(--c)}
+.s-error>.ico{background:var(--c)}
+.s-warning>.ico{transform:rotate(45deg) scale(.88)}
+.s-verify>.ico{border-radius:50%}
+.s-info>.ico{height:0;border-width:0 0 2px}
 
-/* effort scale */
-.scale{font-size:13px;color:var(--muted)}
-.scale .score{font:650 40px/1 var(--display);color:var(--ink);letter-spacing:-.02em}
-.scale .score small{font:500 15px var(--sans);color:var(--muted);margin-left:4px}
-.track{position:relative;height:10px;margin:14px 0 8px;border-radius:5px;
-  background:linear-gradient(90deg,#E8B4AE 0 40%,#EBCFA6 40% 70%,#C9DAEC 70% 90%,#B7DCD2 90% 100%)}
-.pin{position:absolute;top:-6px;width:4px;height:22px;background:var(--ink);border-radius:2px;transform:translateX(-2px)}
-.zones{display:grid;grid-template-columns:40% 30% 20% 10%}
-.zones span:last-child{text-align:right}
+/* header: what was scanned, and the score on its scale */
+.bar{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:14px 0;color:var(--muted)}
+.bar strong{font:600 17px/1.2 var(--din);color:var(--text)}
+.seg{display:flex;margin-left:auto;border:1px solid var(--edge);border-radius:4px}
+.seg label{padding:5px 12px;cursor:pointer}
+.seg label+label{border-left:1px solid var(--edge)}
+.seg label:has(:checked){background:var(--raised);color:var(--text);font-weight:600}
+.seg label:has(:focus-visible){outline:2px solid var(--verify);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 48px;align-items:end;padding:20px 0 24px}
+h1{font-size:49px;line-height:1.05;letter-spacing:-.01em;overflow-wrap:anywhere}
+.verdict{font-size:17px;max-width:64ch;margin-top:10px}
+.score{font:600 112px/.8 var(--din);letter-spacing:-.02em;white-space:nowrap}
+.score small{font-size:25px;letter-spacing:0;color:var(--muted);margin-left:8px}
+.scale{grid-column:1/-1;position:relative;padding-top:16px}
+.ruler{display:grid;grid-template-columns:40fr 30fr 20fr 10fr;height:20px;border:1px solid var(--edge);background:var(--well)}
+.ruler i{border-left:1px solid var(--edge);background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1px),var(--edge) calc(100%/var(--n) - 1px) calc(100%/var(--n))) 0 100%/100% 7px no-repeat}
+.ruler i:first-child{border-left:0}
+.ruler i.on{background-color:var(--z)}
+.needle{position:absolute;top:2px;width:3px;height:40px;margin-left:-1.5px;background:var(--text)}
+.needle::before{content:"";position:absolute;left:-5px;top:0;border:6.5px solid transparent;border-top:9px solid var(--text);border-bottom:0}
+.zones{display:grid;grid-template-columns:40fr 30fr 20fr 10fr;margin-top:8px;color:var(--muted);font-size:13.5px}
+.zones span{padding-left:2px;white-space:nowrap}
+.zones span:last-child{justify-self:end}
+.zones .on{color:var(--text);font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:8px 32px;padding:14px 0;border-top:1px solid var(--edge)}
+.facts div{display:flex;gap:8px;min-width:0}
+.facts dt{color:var(--muted)}
+.facts dd{font-weight:600;overflow-wrap:anywhere;min-width:0}
 
-/* ---------- hot spots ---------- */
-section.hot{padding:30px 0 8px}
-h2{font:620 20px/1.25 var(--display);margin:0 0 4px;letter-spacing:-.01em}
-.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
-.files{display:grid;gap:6px}
-.frow{display:grid;grid-template-columns:minmax(180px,340px) 1fr 44px;gap:14px;align-items:center;
-  background:none;border:0;padding:4px 6px;margin:0 -6px;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:6px}
-.frow:hover,.frow[aria-pressed=true]{background:var(--paper)}
-.frow .fp{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
-.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--rule)}
-.bar i{display:block;height:100%}
-.frow .n{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
-.more{margin-top:8px;font-size:14px;background:none;border:0;color:var(--verify);cursor:pointer;padding:4px 0}
+/* triage: the counts are the filters */
+.triage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sev{display:grid;grid-template-columns:auto 1fr;gap:0 16px;align-items:center;text-align:left;padding:12px 16px;cursor:pointer;
+  background:none;border:1px solid var(--edge);border-radius:4px;transition:background-color 120ms ease}
+.sev .n{font:600 49px/1 var(--din);min-width:56px;grid-row:span 2}
+.sev .k{display:flex;align-items:center;gap:9px;font-weight:600;align-self:end}
+.sev .h{font-size:13.5px;color:var(--muted);align-self:start}
+.sev .on{margin-left:auto;font-weight:400;font-size:13.5px;color:var(--muted)}
+.sev .on::before{content:"Hidden"}
+.sev[aria-pressed=true] .on::before{content:"Shown"}
+.sev[aria-pressed=true]{background:var(--well);border-color:var(--muted)}
+.sev[aria-pressed=true]:not(.zero) .n{color:var(--ink)}
+.sev[aria-pressed=false] :is(.n,.k){color:var(--muted);font-weight:500}
+@media (hover:hover){.sev[aria-pressed=false]:hover,.frow:hover{background:var(--raised)}.seg label:hover{background:var(--raised)}}
 
-/* ---------- layout ---------- */
-.main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:34px;padding:26px 0 60px}
-.main>main{min-width:0}
-aside{position:sticky;top:16px;align-self:start}
-.search{width:100%;font:inherit;padding:9px 11px;border:1px solid var(--rule);border-radius:8px;background:var(--paper)}
-.group{margin:20px 0 0}
-.group h3{font:600 14px var(--sans);margin:0 0 8px;color:var(--muted)}
-.sev{display:flex;align-items:center;gap:10px;width:100%;padding:7px 10px;margin:0 0 4px;border:1px solid transparent;
-  border-radius:8px;background:none;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
-.sev:hover{background:var(--paper)}
-.sev[aria-pressed=true]{background:var(--paper);border-color:var(--rule)}
-.sev[aria-pressed=false]{color:var(--muted)}
-.sev[aria-pressed=false] .dot{opacity:.35}
-.sev .c{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
-.dot{width:10px;height:10px;border-radius:50%;flex:none}
-.d-error{background:var(--error)}.d-warning{background:var(--warning)}.d-verify{background:var(--verify)}.d-info{background:var(--info)}
-.filter-note{font-size:13px;color:var(--muted);margin-top:14px}
-.filter-note button{font:inherit;background:none;border:0;color:var(--verify);cursor:pointer;padding:0}
+/* files left, findings right */
+.main{display:grid;grid-template-columns:340px minmax(0,1fr);gap:32px;padding:24px 0 48px}
+aside{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding:3px 13px;margin:-3px -13px}
+.search{width:100%;font:inherit;color:inherit;height:42px;padding:0 12px;border:1px solid var(--edge);border-radius:4px;background:var(--well)}
+.search::placeholder{color:var(--muted);opacity:1}
+aside h2{margin:20px 0 4px}
+aside .sub{font-size:13.5px;margin-bottom:10px}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:5px 8px;width:calc(100% + 20px);margin:0 -10px;padding:8px 10px;text-align:left;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer}
+.frow[aria-pressed=true]{background:var(--well);border-color:var(--edge)}
+.fp{display:flex;min-width:0;font:13px/1.4 var(--mono);white-space:nowrap}
+.fp .d{color:var(--muted);overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.fp .f{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.frow .n{text-align:right;font-weight:600}
+.meter{grid-column:1/-1;display:flex;gap:2px;height:6px}
+.meter i{background:var(--c)}
+.more{margin:6px 0}
 
-/* ---------- findings ---------- */
-.count-line{color:var(--muted);font-size:14px;margin:0 0 12px}
-details.rule{background:var(--paper);border:1px solid var(--rule);border-radius:10px;margin:0 0 10px;overflow:hidden}
-details.rule[open]{border-color:#C3CCD5}
-summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:14px 16px}
+.status{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;min-height:42px;padding-top:9px}
+.status h2{margin-right:auto}
+details.rule{margin-bottom:12px}
+summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:12px minmax(0,1fr) auto 12px;gap:14px;align-items:center;padding:14px 18px}
 summary::-webkit-details-marker{display:none}
-summary .t{font-weight:600}
-summary .id{font:13px var(--mono);color:var(--muted);margin-left:8px;font-weight:400}
-summary .hits{font-size:13px;color:var(--muted);white-space:nowrap}
-summary .chev{transition:transform .15s ease;color:var(--muted)}
-details[open] summary .chev{transform:rotate(90deg)}
-.fix{padding:0 16px 14px 38px;max-width:86ch}
-.fix p{margin:0 0 8px}
-.api{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0;list-style:none}
-.api li{font:13px var(--mono);background:var(--wash);border:1px solid var(--rule);border-radius:5px;padding:1px 7px}
-.ai{margin:10px 0 0;padding:10px 12px;border-left:3px solid var(--verify);background:var(--wash);font-size:14px;white-space:pre-wrap}
-.ai em{display:block;font-style:normal;color:var(--muted);font-size:13px;margin-bottom:4px}
-.hit{border-top:1px solid var(--rule);padding:12px 16px 14px 38px}
-.hit .loc{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px}
-.hit .loc code{font:13px var(--mono)}
-.tag{font-size:12px;padding:1px 8px;border-radius:999px;color:#fff}
-.t-error{background:var(--error)}.t-warning{background:var(--warning)}.t-verify{background:var(--verify)}.t-info{background:var(--info)}
-.note{margin:6px 0 0;font-size:14px;color:var(--muted)}
-pre.code{margin:8px 0 0;font:12.5px/1.6 var(--mono);background:var(--wash);border:1px solid var(--rule);border-radius:6px;padding:6px 0;overflow-x:auto}
-pre.code span{display:block;padding:0 12px;white-space:pre}
-pre.code .ln{display:inline-block;width:5ch;color:#9AA6B2;text-align:right;margin-right:14px;user-select:none}
-pre.code .on{background:#FFF1D6}
-.empty{background:var(--paper);border:1px dashed var(--rule);border-radius:10px;padding:28px;color:var(--muted)}
+summary .t{font-weight:600;font-size:17px;margin-right:10px}
+summary code{color:var(--muted)}
+summary .hits{color:var(--muted);white-space:nowrap}
+summary .chev{width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform 150ms cubic-bezier(.23,1,.32,1)}
+details[open] .chev{transform:rotate(45deg)}
+details[open] summary{border-bottom:1px solid var(--grid)}
+.fix{display:grid;grid-template-columns:116px minmax(0,1fr);gap:8px 16px;padding:16px 18px;border-bottom:1px solid var(--grid)}
+.fix dt{color:var(--muted)}
+.fix dd{max-width:76ch;overflow-wrap:anywhere}
+.fix .lead{font-weight:600}
+.api{display:flex;flex-wrap:wrap;gap:4px 16px}
+.ai{white-space:pre-wrap}
+.hit{padding:14px 18px 16px}
+.hit+.hit{border-top:1px solid var(--grid)}
+.loc{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap}
+.loc .sv{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+.loc code{overflow-wrap:anywhere;min-width:0}
+.note{margin-top:6px;color:var(--muted);max-width:86ch;overflow-wrap:anywhere}
+.code{margin-top:10px;font:13px/1.65 var(--mono);border:1px solid var(--edge);border-radius:4px;padding:6px 0;overflow:hidden}
+.code div{display:grid;grid-template-columns:6ch minmax(0,1fr);gap:2ch;padding-right:14px;tab-size:4}
+.code div>span:first-child{color:var(--muted);text-align:right;user-select:none}
+.code div>span:last-child{white-space:pre-wrap;overflow-wrap:anywhere}
+.code .on{background:var(--hit);box-shadow:inset 4px 0 0 var(--c)}
+.code .on>span:first-child{color:var(--text);font-weight:600}
+mark{background:var(--mark);color:inherit;border-radius:2px}
+.empty{padding:32px;display:grid;gap:8px;justify-items:start}
+.empty b{font:600 25px/1.2 var(--din)}
 
-/* ---------- generated ---------- */
-section.gen{border-top:1px solid var(--rule);padding:26px 0 50px}
-.gen ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
-.gen li code{font:13px var(--mono)}
-footer{color:var(--muted);font-size:13px;padding:0 0 40px}
+.gen{border-top:1px solid var(--edge);padding:24px 0 32px}
+.gen ul{margin-top:12px;padding:8px 18px}
+.gen li{padding:6px 0;overflow-wrap:anywhere}
+.gen li+li{border-top:1px solid var(--grid)}
+footer{color:var(--muted);font-size:13.5px;padding-bottom:32px;overflow-wrap:anywhere}
 
-@media (max-width:900px){
-  header.top .wrap{grid-template-columns:1fr}
-  .main{grid-template-columns:1fr}
-  aside{position:static}
-  .frow{grid-template-columns:1fr 70px 36px}
-  h1{font-size:34px}
+@media (max-width:960px){
+  .wrap{padding:0 20px}
+  .main{grid-template-columns:minmax(0,1fr);gap:24px}
+  aside{position:static;max-height:none;overflow:visible}
+  .triage{grid-template-columns:repeat(2,minmax(0,1fr))}
+  aside{padding:0;margin:0}.frow{width:100%;margin:0;padding:8px 0}.frow[aria-pressed=true]{padding:8px 10px}
+}
+@media (max-width:560px){
+  .wrap{padding:0 14px}
+  .top{grid-template-columns:minmax(0,1fr);padding-top:8px}
+  h1{font-size:39px}.score{font-size:88px;margin-top:8px}
+  .sev{grid-template-columns:minmax(0,1fr);padding:12px}.sev .n{font-size:39px}.sev :is(.h,.on){display:none}
+  .fix{grid-template-columns:minmax(0,1fr);gap:2px}.fix dd{margin-bottom:8px}
+  .code div{grid-template-columns:4ch minmax(0,1fr);gap:1ch}
+  summary{grid-template-columns:12px minmax(0,1fr) 12px;gap:4px 12px;padding:14px}summary .hits{grid-area:2/2}summary .chev{grid-area:1/3}
+  .hit,.fix{padding-left:14px;padding-right:14px}
+}
+@page{margin:14mm}
+@media print{
+  :root,:root:has(#th-dark:checked),:root:has(#th-auto:checked){color-scheme:light;--enclosure:#fff}
+  html{font-size:12px}.wrap{max-width:none;padding:0}
+  .seg,.search,aside .sub,.link,.chev{display:none!important}
+  .main{display:block}aside{position:static;max-height:none;overflow:visible;margin-bottom:20px}
+  .sev,.ruler,.meter i,.code .on,mark,.needle,.ico{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .code,.loc,.sev,.frow{break-inside:avoid}.loc{break-after:avoid}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <div>
-    <p class="kicker">QNX 8.0 port survey</p>
-    <h1 id="proj"></h1>
-    <p class="verdict" id="verdict"></p>
-    <ul class="facts" id="facts"></ul>
+<header class="wrap">
+  <div class="bar"><strong>QNX Port Doctor</strong><span>QNX 8.0 port survey</span>
+    <div class="seg" role="radiogroup" aria-label="Theme">
+      <label><input class="sr" type="radio" name="th" id="th-light" checked>Light</label>
+      <label><input class="sr" type="radio" name="th" id="th-dark">Dark</label>
+      <label><input class="sr" type="radio" name="th" id="th-auto">Auto</label>
+    </div>
   </div>
-  <div class="scale" aria-label="Portability score">
+  <div class="top">
+    <div><h1 id="proj"></h1><p class="verdict" id="verdict"></p></div>
     <div class="score" id="score"></div>
-    <div class="track"><div class="pin" id="pin"></div></div>
-    <div class="zones"><span>large</span><span>moderate</span><span>small</span><span>trivial</span></div>
+    <div class="scale" id="scale"></div>
   </div>
-</div></header>
+  <dl class="facts" id="facts"></dl>
+</header>
 
-<div class="wrap">
-  <section class="hot" aria-labelledby="hot-h">
-    <h2 id="hot-h">Where the port work is</h2>
-    <p class="sub">Files ranked by what needs attention. Select a file to show only its findings.</p>
-    <div class="files" id="files"></div>
-  </section>
-
+<main class="wrap">
+  <div class="triage" id="sevs" role="group" aria-label="Show findings by severity"></div>
   <div class="main">
-    <aside aria-label="Filters">
-      <label for="q" class="sr" style="position:absolute;left:-9999px">Search findings</label>
+    <aside aria-label="Search and files">
+      <label for="q" class="sr">Search findings</label>
       <input id="q" class="search" type="search" placeholder="Search code, files, rules">
-      <div class="group"><h3>Severity</h3><div id="sevs"></div></div>
-      <div class="filter-note" id="fnote" hidden></div>
+      <h2>Where the port work is</h2>
+      <p class="sub">Files ranked by what needs attention. Select one to show only its findings.</p>
+      <div id="files"></div>
     </aside>
-    <main>
-      <p class="count-line" id="countline"></p>
+    <section aria-label="Findings">
+      <div class="status" aria-live="polite"><h2 id="countline"></h2><span class="sub" id="fnote"></span><button class="link" id="clr" hidden>Clear filters</button></div>
       <div id="rules"></div>
-    </main>
+    </section>
   </div>
-
   <section class="gen" id="gen" hidden aria-labelledby="gen-h">
     <h2 id="gen-h">Generated port scaffolding</h2>
     <p class="sub">Written next to the project, ready to commit with the port.</p>
-    <ul id="genlist"></ul>
+    <ul id="genlist" class="well"></ul>
   </section>
-  <footer id="foot"></footer>
-</div>
+</main>
+<footer class="wrap" id="foot"></footer>
 
 <script>
 const D = __DATA__;
 const SEV = ["error","warning","verify","info"];
 const SEVNAME = {error:"Breaks the build",warning:"Needs a change",verify:"Check in your SDP",info:"Worth a look"};
-const state = {sev:new Set(["error","warning","verify"]), q:"", file:null, showAllFiles:false};
+const SEVHELP = {error:"Will not compile or link on QNX",warning:"Fix before it builds cleanly",verify:"Depends on your SDP version",info:"Guarded, or for information"};
+const state = {sev:new Set(["error","warning","verify"]), q:"", file:null, showAllFiles:false, open:{}};
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+/* escape text and mark every case-insensitive occurrence of a term */
+function marked(text, term){
+  if (!term) return esc(text);
+  const low = text.toLowerCase(), t = term.toLowerCase(); let out = "", i = 0, j;
+  while ((j = low.indexOf(t, i)) >= 0){ out += esc(text.slice(i, j)) + "<mark>" + esc(text.slice(j, j + t.length)) + "</mark>"; i = j + t.length; }
+  return out + esc(text.slice(i));
+}
 
 function header(){
   const m = D.meta, c = m.counts;
   $("#proj").textContent = m.project;
-  const blocking = c.error + c.warning;
+  const blocking = c.error + c.warning, zone = m.effort.split(":")[0];
   $("#verdict").textContent = blocking === 0
-    ? `Nothing blocking. Estimated effort is ${m.effort.split(":")[0]}: ${m.effort.split(": ")[1] || ""}.`
-    : `${blocking} finding${blocking>1?"s":""} to fix before this builds cleanly on QNX 8.0${c.verify ? `, ${c.verify} to check against your SDP` : ""}. Estimated effort is ${m.effort.split(":")[0]}: ${m.effort.split(": ")[1] || ""}.`;
-  const facts = [
-    [m.files.toLocaleString(), "files"], [m.lines.toLocaleString(), "lines"], [m.build, "build system"]];
-  $("#facts").innerHTML = facts.map(([v,k]) => `<li><b>${esc(v)}</b> ${k}</li>`).join("") +
-    `<li class="${m.sdpUsed?"sdp-yes":""}">${m.sdpUsed?"<b>Verified</b> against your QNX SDP headers":"SDP not checked: rerun with <b>--sdp</b>"}</li>`;
+    ? `Nothing blocking. Estimated effort is ${zone}: ${m.effort.split(": ")[1] || ""}.`
+    : `${blocking} finding${blocking>1?"s":""} to fix before this builds cleanly on QNX 8.0${c.verify ? `, ${c.verify} to check against your SDP` : ""}. Estimated effort is ${zone}: ${m.effort.split(": ")[1] || ""}.`;
   $("#score").innerHTML = `${m.score}<small>/ 100 portability</small>`;
-  $("#pin").style.left = m.score + "%";
+  const Z = [["large",4,"--error"],["moderate",3,"--warning"],["small",2,"--ok"],["trivial",1,"--ok"]];
+  $("#scale").innerHTML = `<div class="ruler" aria-hidden="true">${Z.map(([n,k,col]) => `<i class="${n===zone?"on":""}" style="--n:${k};--z:color-mix(in oklab,var(${col}) 45%,var(--well))"></i>`).join("")}</div>
+    <div class="needle" style="left:${m.score}%" aria-hidden="true"></div>
+    <div class="zones" aria-label="Porting effort: ${zone}" role="img">${Z.map(([n],i) => `<span class="${n===zone?"on":""}">${i ? n : "large effort"}</span>`).join("")}</div>`;
+  const sdp = m.sdpUsed ? ["SDP headers", "Verified against " + m.sdp]
+    : ["SDP headers", m.sdp.startsWith("unavailable") ? "Not checked, " + m.sdp : "Not checked. Rerun with --sdp" + (c.verify ? " to settle the findings marked “check in your SDP”" : "")];
+  $("#facts").innerHTML = [["Files", m.files.toLocaleString()], ["Lines", m.lines.toLocaleString()], ["Build system", m.build], sdp]
+    .map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
   document.title = `${m.project}: QNX 8.0 port survey`;
-  $("#foot").textContent = `qnx-port-doctor ${m.version} · ${m.root}`;
+  $("#foot").textContent = `Generated by qnx-port-doctor ${m.version} from ${m.root}`;
   if (m.generated.length){
     $("#gen").hidden = false;
     $("#genlist").innerHTML = m.generated.map(g => `<li><code>${esc(g)}</code></li>`).join("");
@@ -235,12 +302,13 @@ function header(){
 function sevButtons(){
   const c = D.meta.counts;
   $("#sevs").innerHTML = SEV.map(s =>
-    `<button class="sev" data-s="${s}" aria-pressed="${state.sev.has(s)}">
-       <span class="dot d-${s}"></span>${SEVNAME[s]}<span class="c">${c[s]}</span></button>`).join("");
-  document.querySelectorAll(".sev").forEach(b => b.onclick = () => {
-    const s = b.dataset.s; state.sev.has(s) ? state.sev.delete(s) : state.sev.add(s);
-    b.setAttribute("aria-pressed", state.sev.has(s)); render();
-  });
+    `<button class="sev s-${s}${c[s] ? "" : " zero"}" data-s="${s}" aria-pressed="${state.sev.has(s)}"><span class="n">${c[s]}</span>
+       <span class="k s-${s}"><i class="ico"></i>${SEVNAME[s]}<span class="on" aria-hidden="true"></span></span><span class="h">${SEVHELP[s]}</span></button>`).join("");
+  document.querySelectorAll(".sev").forEach(b => b.onclick = () => toggleSev(b.dataset.s));
+}
+function toggleSev(s){
+  state.sev.has(s) ? state.sev.delete(s) : state.sev.add(s);
+  $(`.sev[data-s=${s}]`).setAttribute("aria-pressed", state.sev.has(s)); render();
 }
 
 function files(){
@@ -250,26 +318,34 @@ function files(){
     (per[f.p] ||= {error:0,warning:0,verify:0,total:0}); per[f.p][f.s]++; per[f.p].total++;
   }
   const rows = Object.entries(per).sort((a,b) => (b[1].error*6+b[1].warning*2+b[1].verify) - (a[1].error*6+a[1].warning*2+a[1].verify));
-  if (!rows.length){ $("#files").innerHTML = `<p class="empty">Nothing blocking in any file. Only informational findings remain.</p>`; return; }
+  if (!rows.length){ $("#files").innerHTML = `<p>Nothing blocking in any file.${D.findings.length ? " Only informational findings remain." : ""}</p>`; return; }
   const max = Math.max(...rows.map(r => r[1].total));
   const shown = state.showAllFiles ? rows : rows.slice(0, 8);
   $("#files").innerHTML = shown.map(([p,c]) => {
-    const seg = ["error","warning","verify"].map(s => c[s] ? `<i style="width:${c[s]/max*100}%;background:var(--${s})"></i>` : "").join("");
-    return `<button class="frow" data-p="${esc(p)}" aria-pressed="${state.file===p}" title="${esc(p)}">
-      <span class="fp">${esc(p)}</span><span class="bar">${seg}</span><span class="n">${c.total}</span></button>`;
-  }).join("") + (rows.length > 8 ? `<button class="more" id="morefiles">${state.showAllFiles ? "Show fewer files" : `Show all ${rows.length} files`}</button>` : "");
+    const seg = ["error","warning","verify"].map(s => c[s] ? `<i class="s-${s}" style="width:${c[s]/max*100}%"></i>` : "").join("");
+    const cut = p.lastIndexOf("/") + 1, what = ["error","warning","verify"].filter(s => c[s]).map(s => `${c[s]} ${s}`).join(", ");
+    return `<button class="frow" data-p="${esc(p)}" aria-pressed="${state.file===p}" title="${esc(p)}: ${what}">
+      <span class="fp"><span class="d">${esc(p.slice(0, cut))}</span><span class="f">${esc(p.slice(cut))}</span></span><span class="n">${c.total}</span><span class="meter" aria-hidden="true">${seg}</span></button>`;
+  }).join("") + (rows.length > 8 ? `<button class="link more" id="morefiles">${state.showAllFiles ? "Show fewer files" : `Show all ${rows.length} files`}</button>` : "");
   document.querySelectorAll(".frow").forEach(b => b.onclick = () => {
-    state.file = state.file === b.dataset.p ? null : b.dataset.p; files(); render();
+    state.file = state.file === b.dataset.p ? null : b.dataset.p;
+    document.querySelectorAll(".frow").forEach(x => x.setAttribute("aria-pressed", x.dataset.p === state.file)); render();
   });
-  const mf = $("#morefiles"); if (mf) mf.onclick = () => { state.showAllFiles = !state.showAllFiles; files(); };
+  const mf = $("#morefiles"); if (mf) mf.onclick = () => { state.showAllFiles = !state.showAllFiles; files(); $("#morefiles").focus(); };
 }
 
 function codeBlock(f){
   if (!f.x || !f.x.length) return "";
-  return `<pre class="code">` + f.x.map((line, i) => {
-    const n = f.xs + i;
-    return `<span class="${n===f.l?"on":""}"><span class="ln">${n}</span>${esc(line)}</span>`;
-  }).join("") + `</pre>`;
+  return `<div class="code">` + f.x.map((line, i) => {
+    const n = f.xs + i, on = n === f.l;
+    return `<div class="${on?"on":""}"><span>${n}</span><span>${marked(line, state.q || (on ? f.m : ""))}</span></div>`;
+  }).join("") + `</div>`;
+}
+
+/* "See rule 'x'" is a dead end on its own: add that rule's fix when it is in this report */
+function fixText(r){
+  const ref = /^See rule '([^']+)'\.?$/.exec(r.fix), t = ref && D.rules[ref[1]];
+  return t ? `${esc(t.fix)} <span class="sub">(from rule <code>${esc(ref[1])}</code>)</span>` : esc(r.fix);
 }
 
 function render(){
@@ -280,35 +356,39 @@ function render(){
   for (const f of D.findings) if (keep(f)) (byRule[f.r] ||= []).push(f);
   const ids = D.order.filter(id => byRule[id]);
   const total = ids.reduce((a,id) => a + byRule[id].length, 0);
-  $("#countline").textContent = total ? `${total} finding${total>1?"s":""} across ${ids.length} rule${ids.length>1?"s":""}` : "";
-  const fn = $("#fnote");
-  if (state.file || q){ fn.hidden = false;
-    fn.innerHTML = `Showing ${state.file ? `<code>${esc(state.file)}</code>` : "all files"}${q ? ` matching “${esc(state.q)}”` : ""}. <button id="clr">Clear filters</button>`;
-    $("#clr").onclick = () => { state.file = null; state.q = ""; $("#q").value = ""; files(); render(); };
-  } else fn.hidden = true;
+  $("#countline").textContent = total ? `${plural(total, "finding")} across ${plural(ids.length, "rule")}` : "No findings to show";
+  $("#fnote").innerHTML = state.file || q ? `${state.file ? `in <code>${esc(state.file)}</code>` : "in all files"}${q ? ` matching “${esc(state.q)}”` : ""}` : "";
+  $("#clr").hidden = !(state.file || q);
   if (!ids.length){
-    $("#rules").innerHTML = `<div class="empty">No findings match these filters. Turn on more severities on the left, or clear the search.</div>`;
+    const off = SEV.filter(s => !state.sev.has(s) && D.meta.counts[s]);
+    $("#rules").innerHTML = !D.findings.length
+      ? `<div class="well empty"><b>No findings</b><p>No rule matched in ${plural(D.meta.files, "file")}. Next: build it with a QNX 8.0 toolchain. <code>--generate</code> writes one for you.</p></div>`
+      : `<div class="well empty"><b>No findings match these filters</b><p>Turn on more severities above, or clear the search.</p>${off.map(s => `<button class="link" data-on="${s}">Show ${D.meta.counts[s]} marked “${SEVNAME[s].toLowerCase()}”</button>`).join("")}</div>`;
+    document.querySelectorAll("[data-on]").forEach(b => b.onclick = () => toggleSev(b.dataset.on));
     return;
   }
   $("#rules").innerHTML = ids.map((id, k) => {
     const r = D.rules[id], fs = byRule[id];
     const worst = SEV.find(s => fs.some(f => f.s === s));
-    const api = r.api && r.api.length ? `<ul class="api" aria-label="QNX APIs">${r.api.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : "";
-    const shim = r.shim ? `<p>A starting-point shim is in <code>qnx/qnx_compat.h</code>.</p>` : "";
-    const ai = r.ai ? `<div class="ai"><em>AI explanation (unverified)</em>${esc(r.ai)}</div>` : "";
-    const hits = fs.slice(0, 40).map(f => `<div class="hit">
-        <div class="loc"><span class="tag t-${f.s}">${f.s}</span><code>${esc(f.p)}:${f.l}</code></div>
+    const api = r.api && r.api.length ? `<dt>QNX APIs</dt><dd class="api">${r.api.map(a => `<code>${esc(a)}</code>`).join("")}</dd>` : "";
+    const shim = r.shim ? `<dt>Shim</dt><dd>A starting-point shim is in <code>qnx/qnx_compat.h</code>.</dd>` : "";
+    const ai = r.ai ? `<dt>AI explanation (unverified)</dt><dd class="ai">${esc(r.ai)}</dd>` : "";
+    const hits = fs.slice(0, 40).map(f => `<div class="hit s-${f.s}">
+        <div class="loc"><span class="sv s-${f.s}"><i class="ico"></i>${f.s}</span><code>${marked(f.p, state.q)}:${f.l}</code></div>
         ${f.n.map(n => `<p class="note">${esc(n)}</p>`).join("")}
-        ${codeBlock(f)}</div>`).join("") + (fs.length > 40 ? `<div class="hit note">${fs.length-40} more in report.json</div>` : "");
-    return `<details class="rule" ${k < 3 ? "open" : ""}>
-      <summary><span class="dot d-${worst}"></span>
-        <span><span class="t">${esc(r.title)}</span><span class="id">${esc(id)}</span></span>
-        <span class="hits">${fs.length} hit${fs.length>1?"s":""} <span class="chev" aria-hidden="true">›</span></span></summary>
-      <div class="fix"><p>${esc(r.fix)}</p>${api}${shim}${ai}</div>${hits}</details>`;
+        ${codeBlock(f)}</div>`).join("") + (fs.length > 40 ? `<div class="hit sub">${fs.length-40} more in report.json</div>` : "");
+    return `<details class="rule well" data-id="${esc(id)}" ${state.open[id] ?? k < 3 ? "open" : ""}>
+      <summary class="s-${worst}"><i class="ico"></i>
+        <span><span class="t">${esc(r.title)}</span><code>${esc(id)}</code></span>
+        <span class="hits">${plural(fs.length, "hit")}</span><span class="chev" aria-hidden="true"></span></summary>
+      <dl class="fix"><dt>Fix on QNX</dt><dd>${fixText(r)}</dd>${api}${shim}${ai}</dl>${hits}</details>`;
   }).join("");
+  document.querySelectorAll("details.rule>summary").forEach(s => s.onclick = () => { state.open[s.parentNode.dataset.id] = !s.parentNode.open; });
 }
 
+$("#clr").onclick = () => { state.file = null; state.q = ""; $("#q").value = ""; files(); render(); $("#q").focus(); };
 $("#q").addEventListener("input", e => { state.q = e.target.value; render(); });
+addEventListener("beforeprint", () => document.querySelectorAll("details.rule").forEach(d => d.open = true));
 header(); sevButtons(); files(); render();
 </script>
 </body>

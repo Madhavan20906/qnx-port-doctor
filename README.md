@@ -6,6 +6,8 @@
 
 The QNX open-source ports effort has hundreds of projects to go. Every port starts the same way: grep for `epoll`, find the `<linux/*.h>` includes, discover that `-lrt` doesn't exist, learn that sockets need `-lsocket`, write a CMake toolchain from scratch. qnx-port-doctor turns that first half-day into one command. Its answers are checked against the real SDP headers, not a hard-coded list.
 
+![HTML report for a scan of eclipse-mosquitto, run without an SDP](docs/report-preview.png)
+
 ## Demo
 
 `<YouTube link>`
