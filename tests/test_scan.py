@@ -121,6 +121,7 @@ def test_sdp_checks_guarded_findings(tmp_path):
     assert by["glibc-only-header"].severity == "info"
     assert by["getrandom"].severity == "info"
     assert by["epoll"].severity != "error" and any("NOT in your SDP" in n for n in by["epoll"].notes)
+    assert by["getrandom"].severity == "info"
     assert sdp.stats == {"checked": 3, "available": 2, "missing": 1}
 
 
@@ -137,3 +138,14 @@ def test_sdp_ignores_comments_and_foreign_trees(tmp_path):
     assert sdp.symbol("epoll_create") is None
     assert sdp.symbol("epoll_wait") is None
     assert sdp.symbol("getrandom") == "random.h"
+
+
+def test_sdp_guarded_missing_verify_is_answered(tmp_path):
+    # getrandom is absent from the QNX 8.0 SDP; inside HAVE_GETRANDOM it is answered, not an error.
+    (tmp_path / "sdp" / "usr" / "include").mkdir(parents=True)
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "r.c").write_text("#ifdef HAVE_GETRANDOM\nint r(void){ return getrandom(0, 0, 0); }\n#endif\n")
+    res = scan(str(tmp_path / "p"))
+    resolve(res.findings, SDP(str(tmp_path / "sdp")))
+    f = [x for x in res.findings if x.rule.id == "getrandom"][0]
+    assert f.severity == "info" and any("Keep this guarded path disabled" in n for n in f.notes)

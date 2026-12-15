@@ -115,6 +115,8 @@ def resolve(findings: List[Finding], sdp: SDP) -> int:
             if f.guarded:
                 f.notes.append(f"{what} is NOT in your SDP: confirmed missing. Keep this guarded path "
                                f"disabled for QNX.")
+                if f.severity == "verify":   # the open question is answered; the guard handles it
+                    f.severity = "info"; changed += 1
             else:
                 f.notes.append(f"{what} is NOT in your SDP ({sdp.inc}): confirmed missing.")
                 if f.severity != "error":
